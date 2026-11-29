@@ -39,8 +39,9 @@ Neither has run on a device. See [STORE_RELEASE.md](STORE_RELEASE.md).
 
 Not verified:
 
-- **Anything on real photographs.** All scoring used generated images and stand-in reference images
-  (the TCGdex image server was down), on 499 cards instead of the full catalogue.
+- **Real photographs beyond one small set.** 162 real listing photos scored 92% correct with none
+  shown as exact while wrong (EVALUATION.md); binder pages, glare, variants and other languages are
+  untested on real photos. Reference images were stand-ins (the TCGdex image server was down).
 - Variant detection accuracy, the live-camera Scan screen, and everything on the Mac Mini and phone.
 
 ## Checks

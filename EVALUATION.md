@@ -158,7 +158,33 @@ What changed against the small run:
   to confirm or choose. Whether sharp real photos do better is the open question.
 - Loose-card detection missed 7 of 212 cards (3%); binder detection missed 1 of 480.
 
+## First real-photo run, 2026-11-29 (162 eBay listing photos)
+
+Photos: the `eval-ebay` subset of LeoTri/pokemon-card-photos (CC BY-NC 4.0, used for internal
+evaluation only). Of its 700 photos, 291 are graded or lots, 243 are non-English, 3 unlabelled and
+1 not in our index; the remaining **162 ungraded English cards** were scored. Labels are the
+dataset's own (listing plus a scanner, or reviewed by eye) and were not re-checked here. Index:
+23,732 of 23,900 English cards, built from stand-in reference images (TCGdex image server down).
+
+| Measure | Result |
+| --- | --- |
+| Correct card ranked first | 149 of 162 (92%) |
+| Correct card in the top five | 152 of 162 (94%) |
+| Shown as exact | 83 (51%) |
+| **Exact but wrong** | **0** |
+| Asked the user to confirm or choose | 78 (48%) |
+| Not identified | 1 |
+| Time per photo | p50 0.52 s, p95 0.78 s |
+
+- Real photos did much better than the generated ones (92% against 60–80%): the text is sharp, so
+  the collector number can be read.
+- 10 of the 13 misses are cards from the newest sets (ids starting `me`), which suggests weak
+  reference images for those sets, not a general failure. Not yet investigated.
+- These are seller photos of single cards, mostly well lit. They say nothing about binder pages,
+  sleeves, glare, variants or other languages.
+- 162 photos is a small sample: zero wrong-exact results here does not prove the rate is zero.
+
 ### Not measured
 
-Real photos of any kind; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese
+Real photos beyond the 162 above; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese
 cards; real binder sleeves and glare; a full-catalogue index; latency on the Mac Mini.
