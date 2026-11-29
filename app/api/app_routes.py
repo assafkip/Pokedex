@@ -25,7 +25,7 @@ from app.pricing.matcher import match_title
 from app.pricing.models import Finish, Sale, Valuation, ValuationStatus, VariantKey
 from app.pricing.service import PricingService, utc_now, validate_sale
 from app.recognize.pipeline import Recognizer
-from app.recognize.verdict import finish_options
+from app.recognize.verdict import empty_pocket, finish_options
 from app.vision.imaging import cap_long_side, decode_bytes
 from app.vision.multi import detect_card_quads
 from app.vision.rectify import rectify
@@ -77,9 +77,9 @@ def _identify_batch(recognizer: Recognizer, payload: bytes, binder: bool, top_k:
         entry: dict[str, Any] = {"slot": index + 1, "box": box, "inferred": item.inferred}
         try:
             crop = rectify(image, item.quad)
-            entry["result"] = with_identity(
-                recognizer, recognizer.identify(crop, top_k=top_k).as_dict()
-            )
+            data = recognizer.identify(crop, top_k=top_k).as_dict()
+            blank = empty_pocket(data) if item.inferred else None
+            entry["result"] = blank or with_identity(recognizer, data)
         except Exception as error:  # noqa: BLE001 - one bad crop must not fail the batch
             logger.exception("batch slot %d failed", index + 1)
             entry["error"] = f"Identification failed: {type(error).__name__}"
@@ -219,6 +219,27 @@ def get_valuation(
     card = _card_or_404(request, card_id)
     variant = _variant(card, finish, first_edition, shadowless)
     return _pricing(request).valuation(card, variant, refresh=refresh).as_dict()
+
+
+@router.get("/cards/{card_id}/price-history")
+def get_price_history(
+    request: Request,
+    card_id: str,
+    finish: str,
+    first_edition: bool = False,
+    shadowless: bool = False,
+) -> dict:
+    """Return the aggregate figures recorded each time a price was retrieved.
+
+    History starts when this installation first priced the card; no provider
+    offers past aggregates for free.
+    """
+    card = _card_or_404(request, card_id)
+    variant = _variant(card, finish, first_edition, shadowless)
+    return {
+        "kind": "aggregated_market_price",
+        "points": _users(request).price_history(card_id, variant),
+    }
 
 
 @router.post("/cards/{card_id}/sales", status_code=201)

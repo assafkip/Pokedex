@@ -22,6 +22,7 @@ from typing import Any
 from app.models import RecognitionResult, RecognitionStatus
 from app.recognize.factory import build_recognizer
 from app.recognize.pipeline import Recognizer
+from app.recognize.verdict import EXACT, build_identity, empty_pocket, prefer_visual
 from app.vision.imaging import load_image
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,8 @@ def evaluate_folder(
     latencies: list[float] = []
     statuses: dict[str, int] = {}
     misses: list[dict[str, str]] = []
+    identities: dict[str, int] = {}
+    wrong_exact = 0
     for path in images:
         truth = truth_from_name(path)
         if truth is None:
@@ -81,6 +84,10 @@ def evaluate_folder(
         latencies.append((time.perf_counter() - started) * 1000.0)
         statuses[result.status.value] = statuses.get(result.status.value, 0) + 1
         ranked = _ranked_ids(result)
+        identity, shown = _presented(recognizer, result)
+        identities[identity] = identities.get(identity, 0) + 1
+        if identity == EXACT and shown != truth:
+            wrong_exact += 1
         if result.match is not None:
             confidences.append(result.match.confidence)
             runner_up = result.alternates[0].confidence if result.alternates else 0.0
@@ -110,6 +117,9 @@ def evaluate_folder(
         "wrong_confident": wrong_confident,
         "abstained": abstained,
         "verdicts": statuses,
+        # What the app presents: only "exact" is shown without asking the user.
+        "identity": identities,
+        "wrong_exact": wrong_exact,
         "mean_confidence": round(sum(confidences) / len(confidences), 3) if confidences else 0.0,
         "mean_margin": round(sum(margins) / len(margins), 3) if margins else 0.0,
         "latency_ms": latency_summary(latencies),
@@ -158,6 +168,14 @@ def _same_artwork(recognizer: Recognizer, truth: str, result: RecognitionResult)
     return result.match.card.name == truth_card.name
 
 
+def _presented(recognizer: Recognizer, result: RecognitionResult) -> tuple[str, str]:
+    """Return ``(identity status, card id shown first)`` exactly as the API presents it."""
+    data = prefer_visual(result.as_dict())
+    match = data.get("match")
+    card = recognizer.store.get_card(match["card_id"]) if match else None
+    return build_identity(data, card)["status"], match["card_id"] if match else ""
+
+
 def _ranked_ids(result: RecognitionResult) -> list[str]:
     """Return the recognized card ids, best first, from a result."""
     ids: list[str] = []
@@ -165,3 +183,115 @@ def _ranked_ids(result: RecognitionResult) -> list[str]:
         ids.append(result.match.card.card_id)
     ids.extend(alt.card.card_id for alt in result.alternates)
     return ids
+
+
+def evaluate_batch_folder(
+    folder: str | Path, *, binder: bool = False, data_dir: str | None = None
+) -> dict[str, Any]:
+    """Score multi-card detection and identification over labelled photos.
+
+    Each photo ``name.jpg`` needs a ``name.json`` beside it listing its cards:
+    ``[{"card_id": "...", "center": [x, y]}, ...]`` with the centre as a fraction
+    of the photo. A detection is matched to the labelled card whose centre falls
+    inside its box.
+
+    Args:
+        folder: Directory of photos with JSON labels.
+        binder: Run the detector in binder-page mode.
+        data_dir: Reference data root; defaults to the configured directory.
+
+    Returns:
+        Detection precision/recall, identity outcomes per labelled card, batch
+        completeness and per-photo latency.
+    """
+    import json
+
+    import cv2
+    import numpy as np
+
+    from app.vision.multi import detect_card_quads
+    from app.vision.rectify import rectify
+
+    root = Path(folder)
+    recognizer = build_recognizer(data_dir=data_dir)
+    photos = labelled = detections = matched = complete = 0
+    exact = exact_wrong = top1 = needs_user = unidentified = 0
+    extra = phantom = 0
+    latencies: list[float] = []
+    problems: list[dict[str, Any]] = []
+    for path in sorted(p for p in root.iterdir() if p.suffix.lower() in _IMAGE_SUFFIXES):
+        label_path = path.with_suffix(".json")
+        if not label_path.exists():
+            continue
+        truth = json.loads(label_path.read_text())
+        image = load_image(path)
+        height, width = image.shape[:2]
+        photos += 1
+        labelled += len(truth)
+        started = time.perf_counter()
+        found = detect_card_quads(image, binder=binder)
+        results = [recognizer.identify(rectify(image, d.quad)) for d in found]
+        latencies.append((time.perf_counter() - started) * 1000.0)
+        detections += len(found)
+        hit = 0
+        for item in truth:
+            point = (float(item["center"][0] * width), float(item["center"][1] * height))
+            index = next(
+                (
+                    i
+                    for i, d in enumerate(found)
+                    if cv2.pointPolygonTest(d.quad.astype(np.float32), point, False) >= 0
+                ),
+                None,
+            )
+            if index is None:
+                problems.append(
+                    {"file": path.name, "truth": item["card_id"], "got": "not detected"}
+                )
+                continue
+            hit += 1
+            identity, got = _presented(recognizer, results[index])
+            if found[index].inferred and empty_pocket(results[index].as_dict()) is not None:
+                identity, got = "not_identified", ""
+            if got == item["card_id"]:
+                top1 += 1
+            if identity == EXACT:
+                exact += 1
+                if got != item["card_id"]:
+                    exact_wrong += 1
+                    problems.append({"file": path.name, "truth": item["card_id"], "got": got})
+            elif got:
+                needs_user += 1
+            else:
+                unidentified += 1
+        for index, item in enumerate(found):
+            centre = item.quad.mean(axis=0) / np.array([width, height])
+            labelled_here = any(
+                abs(t["center"][0] - centre[0]) < 0.1 and abs(t["center"][1] - centre[1]) < 0.1
+                for t in truth
+            )
+            if not labelled_here:
+                extra += 1
+                shown = not (item.inferred and empty_pocket(results[index].as_dict()))
+                phantom += int(shown and results[index].match is not None)
+        matched += hit
+        complete += int(hit == len(truth))
+    return {
+        "photos": photos,
+        "labelled_cards": labelled,
+        "detections": detections,
+        "detection_recall": round(matched / labelled, 3) if labelled else 0.0,
+        "detection_precision": round(matched / detections, 3) if detections else 0.0,
+        "batch_complete": complete,
+        "top1_of_labelled": top1,
+        "exact": exact,
+        "wrong_exact": exact_wrong,
+        "needs_user": needs_user,
+        "unidentified": unidentified,
+        # Boxes with no labelled card (empty pockets, clutter) and how many of
+        # those were still shown to the user as a card.
+        "boxes_without_card": extra,
+        "phantom_cards": phantom,
+        "latency_ms_per_photo": latency_summary(latencies),
+        "problems": problems,
+    }

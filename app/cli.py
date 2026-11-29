@@ -132,7 +132,14 @@ def cmd_eval(args: argparse.Namespace) -> int:
     from app.recognize.eval import evaluate_folder
 
     data_dir = _resolve_data_dir(args)
-    report = evaluate_folder(args.folder, data_dir=data_dir, top_k=args.top_k)
+    if args.batch:
+        from app.recognize.eval import evaluate_batch_folder
+
+        report = evaluate_batch_folder(
+            args.folder, binder=args.batch == "binder", data_dir=data_dir
+        )
+    else:
+        report = evaluate_folder(args.folder, data_dir=data_dir, top_k=args.top_k)
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
@@ -211,6 +218,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval = sub.add_parser("eval", help="score recognition over labelled images")
     p_eval.add_argument("folder", help="folder of '{card_id}__*.jpg' images")
     p_eval.add_argument("--top-k", type=int, default=5, help="top-k for accuracy")
+    p_eval.add_argument(
+        "--batch",
+        choices=["multi", "binder"],
+        default=None,
+        help="score multi-card photos (each needs a JSON label file beside it)",
+    )
     p_eval.add_argument("--out", default=None, help="also write the JSON report to this path")
     p_eval.set_defaults(func=cmd_eval)
 

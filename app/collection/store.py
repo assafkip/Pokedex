@@ -59,6 +59,17 @@ CREATE TABLE IF NOT EXISTS price_cache (
     retrieved_at TEXT NOT NULL,
     PRIMARY KEY (card_id, variant)
 );
+CREATE TABLE IF NOT EXISTS price_history (
+    card_id TEXT NOT NULL,
+    variant TEXT NOT NULL,
+    metric TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    source TEXT NOT NULL,
+    provider_updated_at TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    PRIMARY KEY (card_id, variant, metric, provider_updated_at)
+);
 """
 
 
@@ -302,6 +313,37 @@ class UserStore:
                 "INSERT OR REPLACE INTO price_cache VALUES (?,?,?,?)",
                 (card_id, variant_token(variant), json.dumps(payload), retrieved_at),
             )
+
+    def record_prices(
+        self, card_id: str, variant: VariantKey, prices: list[dict[str, Any]]
+    ) -> None:
+        """Append aggregate figures to the price history (one row per provider update)."""
+        with self._lock, self._conn:
+            for price in prices:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO price_history VALUES (?,?,?,?,?,?,?,?)",
+                    (
+                        card_id,
+                        variant_token(variant),
+                        price["metric"],
+                        price["amount"],
+                        price["currency"],
+                        price["source"],
+                        price.get("provider_updated_at") or price["retrieved_at"],
+                        price["retrieved_at"],
+                    ),
+                )
+
+    def price_history(self, card_id: str, variant: VariantKey) -> list[dict[str, Any]]:
+        """Return recorded aggregate figures for a variant, newest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT metric, amount, currency, source, provider_updated_at, retrieved_at"
+                " FROM price_history WHERE card_id=? AND variant=?"
+                " ORDER BY provider_updated_at DESC, metric",
+                (card_id, variant_token(variant)),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def backup_to(self, dest: str | Path) -> None:
         """Write a consistent copy of the database using SQLite's online backup."""

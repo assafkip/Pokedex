@@ -68,16 +68,19 @@ Details and quotes in DATA_SOURCES.md §2. Consequences:
 
 ## State after the build (2026-11-29)
 
-- Recognition was never run end to end: the TCGdex image CDN was returning HTTP 503, so no index
-  could be built. Run `sync`, `index build` and `python main.py eval` on the Mac Mini first.
-- Multi-card and binder detection is classic edge detection, tested on synthetic scenes only. In
-  multi-card mode a card the detector misses is simply absent, so the screen asks you to count the
-  boxes. Binder mode infers missed pockets only when all three rows and columns are evident.
-- The evaluation dataset does not exist yet, and the harness still reports pokeum's metrics only;
-  variant accuracy and ambiguity rate from EVALUATION.md are not implemented.
-- No price history over time: only the latest aggregate is kept, alongside your recorded sales.
+- Recognition has been run end to end and scored, but only on synthetic images, a 499-card index and
+  stand-in reference images (EVALUATION.md). Nothing is known yet about real photos.
+- Pokeum's fusion lets a single misread collector number override strong artwork evidence. The
+  verdict layer now vetoes this, at the cost of more confirmations: in the synthetic runs roughly
+  60% of cards needed a tap to confirm. Expect fewer on sharp real photos, but that is unmeasured.
+- The exact-match thresholds (image similarity 0.85, conflict margin 0.10) are reasoned, not fitted.
+- Multi-card and binder detection is classic edge detection. In multi-card mode a card the detector
+  misses is simply absent (1 of 81 in the synthetic run), so the screen asks you to count the boxes.
+  Binder mode infers missed pockets only when all three rows and columns are evident.
+- The labelled dataset of your own cards does not exist yet. Variant accuracy is not measured.
+- Price history starts when this installation first prices a card; it records aggregates, not sales.
 - Purchase prices are assumed to be USD. Pokeum's TCGplayer/deck-list exports were replaced by one
   CSV export.
 - A listing-title check is advisory text matching; the collector number must appear in the title
   for a sale to pass without manual confirmation.
-- The app still carries pokeum's logo and name in the installed icon.
+- The app icon is still pokeum's.

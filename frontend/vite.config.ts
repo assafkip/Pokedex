@@ -23,8 +23,8 @@ export default defineConfig({
         "logo.svg",
       ],
       manifest: {
-        name: "Pokeum — Pokémon card scanner",
-        short_name: "Pokeum",
+        name: "Pokémon card scanner",
+        short_name: "Cards",
         description: "Scan and identify Pokémon cards, then export your collection.",
         // The brand set's own manifest values (docs/brand/guidelines.md §2): a
         // manifest holds one colour, so it carries the light pairing; the dark

@@ -23,7 +23,7 @@ from app.api.schemas import (
 )
 from app.core import config, constants
 from app.recognize.pipeline import Recognizer
-from app.recognize.verdict import build_identity
+from app.recognize.verdict import build_identity, prefer_visual
 from app.reference import images
 from app.vision.imaging import cap_long_side, decode_bytes
 
@@ -39,7 +39,7 @@ def _recognizer(request: Request) -> Recognizer:
 
 def _with_identity(recognizer: Recognizer, data: dict) -> dict:
     """Attach the cautious identity verdict (see :mod:`app.recognize.verdict`)."""
-    match = data.get("match")
+    match = prefer_visual(data).get("match")
     card = recognizer.store.get_card(match["card_id"]) if match else None
     data["identity"] = build_identity(data, card)
     return data

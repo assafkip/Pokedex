@@ -6,7 +6,7 @@ import statistics
 from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 
 from app.collection.store import UserStore
 from app.models import CardRef
@@ -177,8 +177,12 @@ class PricingService:
             result = self._provider.fetch(card.card_id, variant, now)
             if result.error is None:
                 estimates, notes = result.prices, result.notes
-                payload = {"prices": [asdict(p) for p in estimates], "notes": list(notes)}
+                payload: dict[str, Any] = {
+                    "prices": [asdict(p) for p in estimates],
+                    "notes": list(notes),
+                }
                 self._store.set_cached(card.card_id, variant, payload, now)
+                self._store.record_prices(card.card_id, variant, payload["prices"])
             else:
                 error = result.error
                 if cached is not None:

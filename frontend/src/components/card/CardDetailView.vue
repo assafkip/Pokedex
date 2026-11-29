@@ -14,8 +14,10 @@ import {
   deleteSale,
   detailHash,
   money,
+  priceHistory,
   variantText,
   type CardVariants,
+  type PricePoint,
   type Valuation,
   type Variant,
 } from "@/lib/app";
@@ -25,6 +27,16 @@ const props = defineProps<{ cardId: string; variant: Variant }>();
 const card = ref<CardVariants | null>(null);
 const error = ref("");
 const value = ref<Valuation | null>(null);
+const history = ref<PricePoint[]>([]);
+
+async function onValuation(next: Valuation): Promise<void> {
+  value.value = next;
+  try {
+    history.value = (await priceHistory(props.cardId, props.variant)).points;
+  } catch {
+    history.value = [];
+  }
+}
 const panel = ref<InstanceType<typeof ValuationPanel> | null>(null);
 const changing = ref(false);
 const other = ref<Variant | null>(null);
@@ -110,7 +122,7 @@ async function remove(saleId: number | null): Promise<void> {
       <p class="mt-1 text-xs text-muted-foreground">Sales and collection entries are kept per variant. To move a collection entry, remove it and add the right variant.</p>
     </div>
 
-    <ValuationPanel ref="panel" :card-id="cardId" :variant="variant" @loaded="value = $event" />
+    <ValuationPanel ref="panel" :card-id="cardId" :variant="variant" @loaded="onValuation" />
 
     <section v-if="value" class="flex flex-col gap-2">
       <h2 class="font-semibold">Completed sales history</h2>
@@ -133,6 +145,21 @@ async function remove(saleId: number | null): Promise<void> {
         </li>
         <li v-if="!value.comparable_sales.length" class="p-3 text-sm">Insufficient verified sales data.</li>
       </ul>
+    </section>
+
+    <section v-if="value" class="flex flex-col gap-1">
+      <h2 class="font-semibold">Price history</h2>
+      <p class="text-xs text-muted-foreground">
+        Aggregated market prices (not sales), recorded each time this app retrieved a new figure.
+      </p>
+      <table v-if="history.length" class="w-full text-sm tabular-nums">
+        <tr v-for="point in history" :key="point.metric + point.provider_updated_at" class="border-b last:border-0">
+          <td class="py-1">{{ point.provider_updated_at.slice(0, 10) }}</td>
+          <td>{{ point.metric }}</td>
+          <td class="text-right font-medium">{{ money(point.amount, point.currency) }}</td>
+        </tr>
+      </table>
+      <p v-else class="text-sm">No price has been recorded yet.</p>
     </section>
 
     <section v-if="value" class="flex flex-col gap-2 rounded-lg border p-3">

@@ -24,21 +24,21 @@ which provides local recognition. Setup: [DEPLOY.md](DEPLOY.md).
 
 Verified here:
 
-- 196 backend tests and 31 frontend tests pass; ruff, mypy and the production build are clean.
+- 198 backend tests and 31 frontend tests pass; ruff, mypy and the production build are clean.
+- The real recognizer was run end to end on a three-set index (499 cards) and scored on 362
+  synthetic test cards: no card was shown as "exact" while wrong, every binder card was detected,
+  and a nine-pocket page took about 3 seconds. Figures and caveats are in
+  [EVALUATION.md](EVALUATION.md).
 - The pricing parser is tested against recorded live TCGdex responses, including the case where two
   editions share one product id (the figure is withheld).
 - The built app was driven in a phone-sized browser against the real catalogue and live TCGdex
   prices: binder scan, variant confirmation, add to collection, totals, sale entry and rejection.
-  The recognizer in that run was a stand-in.
 
 Not verified:
 
-- **Recognition on real photos.** The TCGdex image CDN returned HTTP 503 throughout the build, so no
-  reference index could be built and pokeum's recognizer was never run end to end. Its accuracy
-  figures remain the upstream author's claims.
-- **Multi-card and binder detection on real photos.** Tested on synthetic scenes only.
-- The live-camera Scan screen (no camera in the build environment), latency, and everything on the
-  Mac Mini and phone.
+- **Anything on real photographs.** All scoring used generated images and stand-in reference images
+  (the TCGdex image server was down), on 499 cards instead of the full catalogue.
+- Variant detection accuracy, the live-camera Scan screen, and everything on the Mac Mini and phone.
 
 ## Checks
 

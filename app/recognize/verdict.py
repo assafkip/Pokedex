@@ -6,6 +6,11 @@ identity and what the user must confirm:
 
 * ``exact`` requires a confident match **and** a collector number read from the
   card that agrees with the catalogue. Artwork alone is never enough.
+* ``exact`` also requires the artwork to agree. Measured on synthetic pages, one
+  misread digit let a visually unrelated card (image similarity ~0.6) outrank
+  the true card (~0.99) and come back "confident". A match that is not the
+  visually closest candidate, or is visually weak, is therefore never exact, and
+  the visually closest card is put first for the user to confirm.
 * Variant attributes the catalogue leaves open (finish, 1st Edition, shadowless)
   are never chosen silently. They are returned unset, with a suggestion when the
   image gives a hint, and a follow-up telling the user what to confirm or
@@ -26,6 +31,52 @@ NOT_IDENTIFIED = "not_identified"
 
 _SHADOWLESS_SETS = frozenset({"base1"})
 _SUGGEST_ABOVE = 0.5
+# Image-similarity floor for an exact verdict. Reasoned from observed scores
+# (true card ~0.95-1.0, unrelated card ~0.6-0.8), not fitted: revisit with real photos.
+MIN_VISUAL_FOR_EXACT = 0.85
+# An alternate this much closer visually than the match overrides the match.
+VISUAL_CONFLICT_MARGIN = 0.10
+
+
+def _visual(candidate: dict[str, Any]) -> float | None:
+    """Return a candidate's image-similarity score, independent of any text read."""
+    signals = candidate.get("signals") or {}
+    for key in ("emb_full", "hash"):
+        if key in signals:
+            return float(signals[key])
+    return None
+
+
+def prefer_visual(result: dict[str, Any]) -> dict[str, Any]:
+    """Put the visually closest candidate first when a text read contradicts the artwork.
+
+    The result is demoted to ``uncertain`` so the user confirms the card; nothing
+    is selected on their behalf.
+
+    Args:
+        result: ``RecognitionResult.as_dict()`` output (modified in place).
+
+    Returns:
+        The same dict, with ``visual_conflict`` set when a swap happened.
+    """
+    match = result.get("match")
+    if not match:
+        return result
+    own = _visual(match)
+    best, best_score = None, own if own is not None else 0.0
+    for alternate in result.get("alternates") or []:
+        score = _visual(alternate)
+        if score is not None and score >= best_score + VISUAL_CONFLICT_MARGIN:
+            best, best_score = alternate, score
+    if best is None:
+        return result
+    alternates = [a for a in result["alternates"] if a is not best]
+    demoted = {k: v for k, v in match.items() if k != "variants"}
+    result["match"] = {**best, "variants": []}
+    result["alternates"] = [demoted, *alternates]
+    result["status"] = "uncertain"
+    result["visual_conflict"] = True
+    return result
 
 
 def _guess(variants: list[dict[str, Any]], kind: str) -> bool | None:
@@ -78,15 +129,24 @@ def build_identity(result: dict[str, Any], card: CardRef | None) -> dict[str, An
         number_agrees = False
         reasons.append("The set total read from the card differs from the catalogue.")
 
+    own_visual = _visual(result.get("match") or {})
+    visual_ok = own_visual is None or own_visual >= MIN_VISUAL_FOR_EXACT
+
     if status == "ambiguous":
         verdict = AMBIGUOUS
         reasons.append("Several printings share this artwork and could not be told apart.")
         follow_ups.append("Choose the printing, or take a close-up of the collector number.")
-    elif status == "confident" and number_agrees:
+    elif status == "confident" and number_agrees and visual_ok:
         verdict = EXACT
     else:
         verdict = NEEDS_CONFIRMATION
-        if status != "confident":
+        if result.get("visual_conflict"):
+            reasons.append(
+                "The number read from the card pointed to a different card than the artwork."
+            )
+        elif not visual_ok:
+            reasons.append("The artwork match is too weak to rely on.")
+        elif status != "confident":
             reasons.append("The visual match is below the confident threshold.")
         if not number_agrees:
             reasons.append(
@@ -124,3 +184,34 @@ def build_identity(result: dict[str, Any], card: CardRef | None) -> dict[str, An
         follow_ups.append("Confirm whether the card is a shadowless print.")
 
     return {"status": verdict, "reasons": reasons, "follow_ups": follow_ups, "variant": variant}
+
+
+def empty_pocket(result: dict[str, Any]) -> dict[str, Any] | None:
+    """Return a "nothing here" result when an inferred binder pocket shows no real card.
+
+    A pocket whose position was only estimated from the grid may be empty; the
+    recognizer still returns its nearest card for the blank page. Unless the
+    artwork match is strong, that guess is replaced by an explicit non-result.
+
+    Args:
+        result: ``RecognitionResult.as_dict()`` output for an inferred pocket.
+
+    Returns:
+        A replacement result dict, or ``None`` when the pocket does hold a card.
+    """
+    score = _visual(result.get("match") or {})
+    if score is not None and score >= MIN_VISUAL_FOR_EXACT:
+        return None
+    return {
+        "status": "no_match",
+        "match": None,
+        "alternates": [],
+        "ocr": None,
+        "name": None,
+        "identity": {
+            "status": NOT_IDENTIFIED,
+            "reasons": ["This pocket looks empty, or its card could not be seen."],
+            "follow_ups": ["If the pocket holds a card, rescan that card on its own."],
+            "variant": None,
+        },
+    }

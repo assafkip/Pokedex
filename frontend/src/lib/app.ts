@@ -221,6 +221,19 @@ export function valuation(cardId: string, variant: Variant, refresh = false): Pr
   return request<Valuation>(`/cards/${encodeURIComponent(cardId)}/valuation?${query}`);
 }
 
+export interface PricePoint {
+  metric: string;
+  amount: number;
+  currency: string;
+  source: string;
+  provider_updated_at: string;
+  retrieved_at: string;
+}
+
+export function priceHistory(cardId: string, variant: Variant): Promise<{ points: PricePoint[] }> {
+  return request(`/cards/${encodeURIComponent(cardId)}/price-history?${variantQuery(variant)}`);
+}
+
 export interface SaleInput extends Variant {
   price: number;
   currency: string;

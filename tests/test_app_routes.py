@@ -25,7 +25,7 @@ from app.models import (
 )
 from app.pricing.models import AggregatePrice, AggregateResult
 from app.pricing.service import PricingService
-from app.recognize.verdict import build_identity
+from app.recognize.verdict import build_identity, empty_pocket, prefer_visual
 from app.reference.store import ReferenceStore
 from app.vision.multi import detect_card_quads
 
@@ -106,6 +106,40 @@ def test_exact_requires_confident_match_and_agreeing_number():
     assert build_identity(_result("uncertain", "7"), _card())["status"] == "needs_confirmation"
     assert build_identity(_result("ambiguous", "7"), _card())["status"] == "ambiguous"
     assert build_identity({"status": "no_match"}, None)["status"] == "not_identified"
+
+
+def test_misread_number_cannot_override_the_artwork():
+    """Measured failure: OCR read '1' on card 081 and a 0.64-similar card came back confident."""
+    wrong = {"card_id": "s1-1", "confidence": 0.91, "signals": {"emb_full": 0.64}, "variants": []}
+    right = {"card_id": "s1-81", "confidence": 0.76, "signals": {"emb_full": 0.999}}
+    data = prefer_visual(
+        {
+            "status": "confident",
+            "match": wrong,
+            "alternates": [right],
+            "ocr": {"number": "1", "number_total": 100},
+        }
+    )
+    assert data["match"]["card_id"] == "s1-81" and data["alternates"][0]["card_id"] == "s1-1"
+    identity = build_identity(data, _card(card_id="s1-81", number="81"))
+    assert identity["status"] == "needs_confirmation"
+    assert any("different card than the artwork" in r for r in identity["reasons"])
+    # a visually weak match is never exact, even with an agreeing number and no rival
+    weak = {
+        "status": "confident",
+        "match": {**wrong, "card_id": "s1-7"},
+        "alternates": [],
+        "ocr": {"number": "7", "number_total": 100},
+    }
+    assert build_identity(prefer_visual(weak), _card())["status"] == "needs_confirmation"
+
+
+def test_inferred_pocket_without_a_strong_match_is_reported_empty():
+    guess = {"status": "uncertain", "match": {"card_id": "x", "signals": {"emb_full": 0.62}}}
+    blank = empty_pocket(guess)
+    assert blank is not None and blank["match"] is None
+    assert blank["identity"]["status"] == "not_identified"
+    assert empty_pocket({"match": {"card_id": "x", "signals": {"emb_full": 0.97}}}) is None
 
 
 def test_variant_is_never_chosen_silently():

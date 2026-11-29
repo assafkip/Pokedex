@@ -87,8 +87,51 @@ Not photos: labelled text and recorded responses.
 2. Every recognition or matcher change is run against the full set; the scorecard and per-case diff
    are committed alongside the change.
 3. Offline unit tests run in CI. The photo evaluation runs on the Mac Mini, since images are local.
-4. Results table (to be filled from Phase 1):
+4. Results are recorded below.
 
-| Date | Commit | Dataset version (n) | Exact | Wrong-confident | Ambiguity rate | p50 latency |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | not measured | not measured | not measured | not measured |
+## Measured results, 2026-11-29 (synthetic data only)
+
+**Read this before the numbers.** No real photograph has been scored yet. These runs prove the
+pipeline executes and expose logic errors; they do not establish accuracy on your cards.
+
+- Catalogue: 499 cards from three sets (Base Set, Base Set 2, Paldea Evolved), not the full
+  24,000. A full catalogue contains far more look-alikes.
+- Reference images were stand-ins from images.pokemontcg.io, resized to 245×337, because the TCGdex
+  image server was returning HTTP 503. The Mac Mini will use TCGdex images.
+- Test images are generated from those same reference images (distortion, clutter, glare, tilt).
+  That favours the visual match, and the upscaled low-resolution text makes the collector number
+  harder to read than on a real photo.
+- Hardware: a 4-core cloud container, CPU only.
+
+Commands: `python scripts/make_synthetic_eval.py`, `python scripts/make_batch_eval.py`,
+`python main.py eval <folder> [--batch multi|binder]`.
+
+| Set | Cards | Detected | Correct card ranked first | Shown as exact | **Exact but wrong** | Left to the user | Latency |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Single, distorted | 60 | n/a | 59 | 0 | **0** | 60 | p50 254 ms, p95 358 ms per card |
+| Single, cluttered scene | 60 | n/a | 53 | 0 | **0** | 60 | p50 310 ms, p95 453 ms per card |
+| Binder pages (20 photos) | 161 | 161 | 161 | 60 | **0** | 101 | p50 3.2 s, p95 3.6 s per page |
+| Loose cards (20 photos) | 81 | 80 | 80 | 33 | **0** | 47 | p50 1.5 s, p95 2.1 s per photo |
+
+Further binder figures: all 20 pages complete; 19 empty pockets, none shown as a card. One loose
+card (of 81) was not detected.
+
+### What the measurement changed
+
+The first batch run showed **5 of 242 cards as "exact" while wrong**. In each case one misread digit
+of the collector number let a visually unrelated card (image similarity about 0.6) outrank the true
+card (about 0.99) inside pokeum's fusion, and the misread number then "confirmed" the wrong card.
+Two rules were added in `app/recognize/verdict.py` and the runs repeated:
+
+1. If another candidate is visually closer by 0.10 or more, it is put first and the result needs
+   confirmation.
+2. A match with image similarity under 0.85 is never exact.
+
+After the change: 0 exact-but-wrong, and the correct card ranked first rose from 157 to 161 (binder)
+and 78 to 80 (loose). Both thresholds are reasoned from the observed score gap, not fitted, and must
+be re-checked on real photos.
+
+### Not measured
+
+Real photos of any kind; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese
+cards; real binder sleeves and glare; a full-catalogue index; latency on the Mac Mini.
