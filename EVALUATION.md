@@ -131,6 +131,33 @@ After the change: 0 exact-but-wrong, and the correct card ranked first rose from
 and 78 to 80 (loose). Both thresholds are reasoned from the observed score gap, not fitted, and must
 be re-checked on real photos.
 
+## Full-catalogue run, 2026-11-29 (synthetic data, 18,490-card index)
+
+The 499-card run above was too small to mean much. This run uses the whole English catalogue
+(23,900 cards). The TCGdex image server was confirmed down from two networks, so reference images
+came from images.pokemontcg.io; 18,490 cards were indexed. Test images are still generated from
+those same reference images.
+
+| Set | Cards | Detected | Correct card first | Right artwork, any printing | Shown as exact | **Exact but wrong** | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Single, distorted | 300 | n/a | 238 (79%) | 284 (95%) | 0 | **0** | p50 0.36 s |
+| Single, cluttered scene | 300 | n/a | 181 (60%) | 224 (75%) | 0 | **0** | p50 0.39 s |
+| Binder pages (60) | 480 | 479 | 384 (80%) | not recorded | 123 | **0** | p50 3.5 s per page |
+| Loose cards (60 photos) | 212 | 205 | 148 (70%) | not recorded | 65 | **0** | p50 1.5 s per photo |
+
+What changed against the small run:
+
+- **Ranking accuracy fell from about 98% to 60–80%.** With every set present there are many
+  reprints and look-alike cards. Most misses are the right artwork in the wrong printing, which
+  only the collector number can settle, and the number is hard to read on these low-resolution
+  generated images.
+- **Pokeum's own "confident" verdict was wrong 30 times** on the 600 single-card images. The
+  verdict layer added in this project caught all of them: 0 of 1,292 cards were shown as exact
+  while wrong.
+- **The cost is coverage.** Only 188 of 1,292 cards (15%) were shown as exact; the rest ask the user
+  to confirm or choose. Whether sharp real photos do better is the open question.
+- Loose-card detection missed 7 of 212 cards (3%); binder detection missed 1 of 480.
+
 ### Not measured
 
 Real photos of any kind; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese
