@@ -49,7 +49,11 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        globPatterns: ["**/*.{js,mjs,wasm,css,html,ico,png,svg,woff2}"],
+        // The on-device recogniser ships OpenCV (about 15 MB) and the ONNX runtime.
+        maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
+        // Downloaded card data is cached by the app itself, not precached.
+        globIgnores: ["data/**"],
         navigateFallback: "/index.html",
         // API responses must never be answered by the SW's navigation fallback.
         navigateFallbackDenylist: [/^\/api\//],

@@ -1,6 +1,6 @@
 /** Typed client for the recognizer API. The server address comes from `@/lib/server`. */
 
-import { apiBase, serverToken } from "@/lib/server";
+import { apiBase, deviceMode, serverToken } from "@/lib/server";
 
 function authHeaders(): Record<string, string> {
   const token = serverToken();
@@ -77,6 +77,7 @@ export async function identify(
   requireDetection = false,
   guideMargin?: number,
 ): Promise<IdentifyResponse> {
+  if (deviceMode()) return (await import("@/local/engine")).identifyBlob(blob);
   const form = new FormData();
   form.append("file", blob, "frame.jpg");
   const query = new URLSearchParams({ top_k: String(topK) });
@@ -107,6 +108,8 @@ export async function identifyBurst(
   topK = 5,
   guideMargin?: number,
 ): Promise<IdentifyResponse> {
+  // On the device one sharp frame is identified; merging several is a server feature.
+  if (deviceMode()) return (await import("@/local/engine")).identifyBlob(blobs[Math.floor(blobs.length / 2)]);
   const form = new FormData();
   blobs.forEach((blob, index) =>
     form.append("files", blob, `frame-${index}.jpg`),

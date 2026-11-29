@@ -37,6 +37,10 @@ Verified here:
 Mobile apps: the Android project builds to a debug APK; the iOS project is generated but unbuilt.
 Neither has run on a device. See [STORE_RELEASE.md](STORE_RELEASE.md).
 
+No-server mode: the app can recognise cards, keep the collection and fetch prices entirely on the
+device. On 162 real photos the on-device recogniser scored 139 correct against the server's 149,
+with none shown as exact while wrong. See [ON_DEVICE.md](ON_DEVICE.md).
+
 Not verified:
 
 - **Real photographs beyond one small set.** 162 real listing photos scored 92% correct with none
@@ -63,6 +67,7 @@ cd frontend && npm test && npm run build
 | [EVALUATION.md](EVALUATION.md) | Evaluation harness design, dataset and metrics |
 | [DECISIONS.md](DECISIONS.md) | Decision log |
 | [DEPLOY.md](DEPLOY.md) | Install, phone access, backup |
+| [ON_DEVICE.md](ON_DEVICE.md) | Running with no server: design, what works, measurements |
 | [STORE_RELEASE.md](STORE_RELEASE.md) | App Store and Google Play: what is ready, what you must do, costs, IP risks |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Blockers, limits, unverified items, open risks |
 

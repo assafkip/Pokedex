@@ -34,10 +34,10 @@ This is the first recurring cost in the project. Everything else stays free.
 2. **Bundle identifier.** `app.holofolio.scanner` in `frontend/capacitor.config.ts`. Use a domain you
    control. It cannot be changed after the first release. If you change it after the native
    projects exist, also change it in Xcode and in `frontend/android/app/build.gradle`.
-3. **Who the app is for.** As built, each user needs their own server. That is a small audience.
-   Reaching everyone would need a server you host for all users, with accounts, running costs and
-   privacy obligations. The app supports a built-in server address (`VITE_DEFAULT_SERVER`), but the
-   server has no user accounts yet. Decide this before investing in store listings.
+3. **How the card data reaches the phone.** The store builds now run with no server (device
+   mode, see ON_DEVICE.md): anyone can install and scan. Choose between bundling the 152 MB card
+   data inside the app and hosting it as a static download. Using your own server remains an
+   option in Settings.
 
 ## Intellectual property — read before submitting
 
@@ -54,10 +54,11 @@ This is the most likely reason for rejection or later removal. It is not legal a
 - Aggregated prices originate from TCGplayer and Cardmarket through TCGdex. That was acceptable for
   personal use. For a published app, check TCGdex's terms and consider asking them.
 
-## The review server
+## The review server (only if you ship in server mode)
 
-Apple and Google reviewers must be able to use the app. An app that only shows a "connect to your
-server" screen will be rejected. Provide a reachable HTTPS server and its token in the review notes:
+In device mode reviewers need nothing: the app works after its data download. In server mode an
+app that only shows a "connect to your server" screen will be rejected, so provide a reachable
+HTTPS server and its token in the review notes:
 
 - run the server on a small cloud machine or your Mac behind a public HTTPS address, with
   `API_TOKEN` set, for the duration of review; or

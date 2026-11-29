@@ -6,13 +6,16 @@ import CardDetailView from "@/components/card/CardDetailView.vue";
 import CollectionView from "@/components/collection/CollectionView.vue";
 import ScanView from "@/components/scan/ScanView.vue";
 import ConnectView from "@/components/settings/ConnectView.vue";
+import DownloadView from "@/components/settings/DownloadView.vue";
 import SettingsView from "@/components/settings/SettingsView.vue";
 import UploadView from "@/components/upload/UploadView.vue";
 import { provideCollection } from "@/composables/useCollection";
 import { useView } from "@/composables/useView";
-import { needsSetup } from "@/lib/server";
+import { deviceMode, needsSetup } from "@/lib/server";
 
 const setup = ref(needsSetup());
+// Device mode needs its card data loaded before any screen can work.
+const preparing = ref(deviceMode());
 const collection = provideCollection();
 const route = useView();
 
@@ -24,6 +27,13 @@ function connected(): void {
 
 <template>
   <ConnectView v-if="setup" @connected="connected" />
+  <DownloadView
+    v-else-if="preparing"
+    @ready="
+      preparing = false;
+      collection.refresh();
+    "
+  />
   <!-- The scanner is a fixed-height viewfinder; the other screens scroll. All leave room for the tab bar. -->
   <div
     v-else

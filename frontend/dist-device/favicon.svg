@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Holofolio">
+  <defs>
+    <linearGradient id="h" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4fd8e8"/><stop offset=".4" stop-color="#9a7bff"/>
+      <stop offset=".7" stop-color="#f062b4"/><stop offset="1" stop-color="#ffd166"/>
+    </linearGradient>
+  </defs>
+  <rect x="19" y="8" width="33" height="46" rx="6" transform="rotate(9 35 31)" fill="#2a2350" stroke="url(#h)" stroke-width="2" opacity=".75"/>
+  <rect x="13" y="9" width="33" height="46" rx="6" transform="rotate(-6 29 32)" fill="url(#h)"/>
+  <path d="M29 20 l3.2 8.8 8.8 3.2 -8.8 3.2 -3.2 8.8 -3.2 -8.8 -8.8 -3.2 8.8 -3.2z" transform="rotate(-6 29 32)" fill="#171233"/>
+</svg>

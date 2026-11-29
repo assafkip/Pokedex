@@ -1,9 +1,41 @@
 # Running without any server: on-device recognition
 
-Status: **the recogniser itself is built and measured on real photos (86% against the server's
-92%, none exact-but-wrong). It is not yet wired into the app, and storage, pricing and model
-delivery are still server-based.** The
-shipped apps still need the Python server.
+Status: **working without a server in a browser engine; not yet run on a phone.** The app has a
+device mode in which recognition, the collection, verified sales and prices all run on the device.
+It is the default in the store builds.
+
+## What works in device mode (checked 2026-11-29)
+
+The built app was served as static files with no backend and driven in a phone-sized browser:
+
+- First run shows a download screen stating the size (about 150 MB); the card data is then kept in
+  the device's cache and later starts skip the download.
+- Real listing photos were scanned on-device and identified; variant confirmation, live TCGdex
+  prices (fetched directly by the app), adding to the collection and collection totals all worked.
+- The collection survived a reload. Settings offers a full backup file and restore.
+- The only outside hosts contacted were `api.tcgdex.net` and `assets.tcgdex.net`.
+- An Android debug build with the card data bundled inside it compiled (163 MB). It has not been
+  installed on a phone.
+
+Not in device mode yet: multi-card and binder-page scanning (the Photos screen offers single cards
+only), burst capture, name reading, and Japanese or Chinese cards.
+
+Data layer: `frontend/src/local/` (`db.ts` IndexedDB storage, `backend.ts`, `pricing.ts`,
+`matcher.ts`, `engine.ts`). The pricing and title-matching rules pass the same cases as the server
+tests. `python main.py export-mobile` writes the whole data bundle, models included, to
+`data/mobile/` (152 MB for 23,732 English cards).
+
+### Delivering the card data
+
+- **Bundled in the app** (what the test build does): copy `data/mobile` to
+  `frontend/dist-native/data` before `npx cap sync`. No hosting at all; the app is about 160 MB.
+- **Downloaded on first run:** host the same folder as static files (for example a GitHub release)
+  and build with `VITE_DATA_URL=<that address>/`. Smaller install, and new sets ship without an
+  app update.
+
+The current bundle was built from stand-in pictures because the TCGdex image server was down, and
+whether a fingerprint file derived from card pictures may be distributed is an open legal question
+(see the research report).
 
 ## Why a dataset alone is not enough
 
@@ -103,8 +135,8 @@ Files: `geometry.ts`, `detect.ts` (OpenCV.js, Apache-2.0, 13 MB), `resample.ts`,
 1. ~~Card detection and straightening~~ (done for one card; multi-card and binder not ported).
 2. ~~Number reading on the device~~ (done; name reading not ported).
 3. ~~Matching and verdict rules~~ (done in simplified form; hashes and set symbol not ported).
-4. Collection, sales and price cache in on-device storage, with backup export/import.
-5. Pricing fetched from TCGdex by the app; the comparable-sale rules ported.
+4. ~~Collection, sales and price cache in on-device storage, with backup export/import~~ (done).
+5. ~~Pricing fetched from TCGdex by the app; the comparable-sale rules ported~~ (done).
 6. ~~A fingerprint export command~~ (done) and a published download location.
 7. The evaluation harness pointed at the on-device code, and tests on real phones.
 

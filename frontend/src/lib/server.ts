@@ -35,9 +35,28 @@ export function serverToken(): string {
   return read(TOKEN_KEY);
 }
 
-/** A store build with no server yet must show the connect screen first. */
+const MODE_KEY = "app.mode";
+
+/**
+ * Device mode: recognition, collection and prices all run on this device and
+ * no server is contacted except TCGdex for card pictures and prices. It is the
+ * default in the store apps; a browser build opts in with VITE_DEVICE_MODE=1,
+ * and a person can still point the app at their own server in Settings.
+ */
+export function deviceMode(): boolean {
+  const chosen = read(MODE_KEY);
+  if (chosen === "server") return false;
+  if (chosen === "device") return true;
+  return isNative || import.meta.env.VITE_DEVICE_MODE === "1";
+}
+
+export function setMode(mode: "device" | "server"): void {
+  localStorage.setItem(MODE_KEY, mode);
+}
+
+/** A server-mode store build with no server yet must show the connect screen first. */
 export function needsSetup(): boolean {
-  return isNative && !serverUrl();
+  return !deviceMode() && isNative && !serverUrl();
 }
 
 export function apiBase(): string {
@@ -59,6 +78,7 @@ export function normaliseUrl(input: string): string {
 }
 
 export function saveServer(url: string, token: string): void {
+  setMode("server");
   localStorage.setItem(URL_KEY, url);
   localStorage.setItem(TOKEN_KEY, token.trim());
 }

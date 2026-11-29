@@ -117,5 +117,40 @@ def export_mobile_index(data_dir: str | Path, out_dir: str | Path, language: str
         "languages": [language],
         "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    result["files"] = _copy_models(out)
     (out / "manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
+
+
+def _copy_models(out: Path) -> list[str]:
+    """Copy the image encoder and the text-reading models beside the index.
+
+    Returns:
+        The names of the model files written (missing sources are skipped, so an
+        index can still be exported on a machine without the OCR package).
+    """
+    import shutil
+
+    from app.core import config
+
+    written: list[str] = []
+    encoder = Path(config.embed_model_path())
+    if encoder.is_file():
+        shutil.copyfile(encoder, out / "model.onnx")
+        written.append("model.onnx")
+    try:
+        import onnxruntime
+        import rapidocr
+    except ImportError:
+        return written
+    models = Path(rapidocr.__file__).parent / "models"
+    det = next(iter(sorted(models.glob("*_det_*.onnx"))), None)
+    rec = next(iter(sorted(models.glob("*_rec_*.onnx"))), None)
+    if det is None or rec is None:
+        return written
+    shutil.copyfile(det, out / "ocr_det.onnx")
+    shutil.copyfile(rec, out / "ocr_rec.onnx")
+    session = onnxruntime.InferenceSession(str(rec), providers=["CPUExecutionProvider"])
+    keys = session.get_modelmeta().custom_metadata_map.get("character", "").splitlines()
+    (out / "ocr_keys.json").write_text(json.dumps(keys, ensure_ascii=False), encoding="utf-8")
+    return [*written, "ocr_det.onnx", "ocr_rec.onnx", "ocr_keys.json"]

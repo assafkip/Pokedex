@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { ref, watch, type HTMLAttributes } from "vue";
 
 import { cardArtUrl, cardImageUrl, type CandidateOut } from "@/lib/api";
+import { deviceMode } from "@/lib/server";
 
 const props = defineProps<{
   card: Pick<CandidateOut, "card_id" | "image_url">;
@@ -11,7 +12,8 @@ const props = defineProps<{
   class?: HTMLAttributes["class"];
 }>();
 
-// Try the image CDN first, then the server's own copy, then a placeholder.
+// Try the image CDN first, then the server's own copy (when there is a server), then a placeholder.
+const lastStage = deviceMode() ? 1 : 2;
 const stage = ref(0);
 watch(
   () => props.card.card_id,
@@ -36,7 +38,7 @@ function source(): string {
     "
   >
     <img
-      v-if="stage < 2"
+      v-if="stage < lastStage"
       :key="stage"
       :src="source()"
       alt=""

@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "npm run copy-ort && vue-tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:native": "vue-tsc -b && vite build --mode native --outDir dist-native",
+    "build:native": "npm run copy-ort && vue-tsc -b && vite build --mode native --outDir dist-native",
     "icons": "node scripts/make-icons.mjs",
-    "sync": "npm run build:native && cap sync"
+    "sync": "npm run build:native && cap sync",
+    "copy-ort": "node -e \"const fs=require('fs');fs.mkdirSync('public/ort',{recursive:true});for(const f of ['ort-wasm-simd-threaded.wasm','ort-wasm-simd-threaded.mjs'])fs.copyFileSync('node_modules/onnxruntime-web/dist/'+f,'public/ort/'+f)\""
   },
   "dependencies": {
     "@capacitor/core": "^8.6.3",
@@ -31,6 +32,7 @@
     "@tailwindcss/vite": "^4.3.4",
     "@types/node": "^26.1.1",
     "@vitejs/plugin-vue": "^5.2.1",
+    "fake-indexeddb": "^6.2.8",
     "jsdom": "^30.0.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.3.4",

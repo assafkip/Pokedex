@@ -1,7 +1,11 @@
 /** Typed client for batch scanning, pricing and the server-side collection. */
 
 import type { CandidateOut, IdentifyResponse } from "@/lib/api";
-import { apiBase, serverToken } from "@/lib/server";
+import { apiBase, deviceMode, serverToken } from "@/lib/server";
+
+/** The on-device data layer, loaded only when it is used. */
+const local = () => import("@/local/backend");
+const localEngine = () => import("@/local/engine");
 
 export type Finish = "normal" | "holo" | "reverse_holo";
 
@@ -185,26 +189,31 @@ function variantQuery(variant: Variant): string {
 }
 
 export function identifyOne(blob: Blob): Promise<Identified> {
+  if (deviceMode()) return localEngine().then((m) => m.identifyBlob(blob));
   const form = new FormData();
   form.append("file", blob, "card.jpg");
   return request<Identified>("/identify?top_k=5", { method: "POST", body: form });
 }
 
 export function identifyBatch(blob: Blob, mode: "multi" | "binder"): Promise<BatchResponse> {
+  if (deviceMode()) return Promise.reject(new AppError(501, "Multi-card and binder scanning are not available on-device yet."));
   const form = new FormData();
   form.append("file", blob, "photo.jpg");
   return request<BatchResponse>(`/identify/batch?mode=${mode}`, { method: "POST", body: form });
 }
 
 export function cardVariants(cardId: string): Promise<CardVariants> {
+  if (deviceMode()) return local().then((m) => m.cardVariants(cardId));
   return request<CardVariants>(`/cards/${encodeURIComponent(cardId)}/variants`);
 }
 
 export function searchCards(q: string): Promise<{ results: CardVariants[]; total: number }> {
+  if (deviceMode()) return local().then((m) => m.searchCards(q));
   return request(`/search?q=${encodeURIComponent(q)}`);
 }
 
 export function valuation(cardId: string, variant: Variant, refresh = false): Promise<Valuation> {
+  if (deviceMode()) return local().then((m) => m.valuation(cardId, variant, refresh));
   const query = `${variantQuery(variant)}&refresh=${refresh}`;
   return request<Valuation>(`/cards/${encodeURIComponent(cardId)}/valuation?${query}`);
 }
@@ -219,6 +228,7 @@ export interface PricePoint {
 }
 
 export function priceHistory(cardId: string, variant: Variant): Promise<{ points: PricePoint[] }> {
+  if (deviceMode()) return local().then((m) => m.priceHistory(cardId, variant));
   return request(`/cards/${encodeURIComponent(cardId)}/price-history?${variantQuery(variant)}`);
 }
 
@@ -234,6 +244,7 @@ export interface SaleInput extends Variant {
 }
 
 export function addSale(cardId: string, sale: SaleInput): Promise<Sale> {
+  if (deviceMode()) return local().then((m) => m.addSale(cardId, sale));
   return request<Sale>(`/cards/${encodeURIComponent(cardId)}/sales`, {
     method: "POST",
     body: JSON.stringify(sale),
@@ -241,10 +252,12 @@ export function addSale(cardId: string, sale: SaleInput): Promise<Sale> {
 }
 
 export function deleteSale(saleId: number): Promise<void> {
+  if (deviceMode()) return local().then((m) => m.deleteSale(saleId));
   return request<void>(`/sales/${saleId}`, { method: "DELETE" });
 }
 
 export function listCollection(): Promise<{ items: CollectionItem[]; summary: CollectionSummary }> {
+  if (deviceMode()) return local().then((m) => m.listCollection());
   return request("/collection");
 }
 
@@ -253,6 +266,7 @@ export function addToCollection(
   variant: Variant,
   extra: { quantity: number; condition: string; purchase_price: number | null; purchase_currency: string | null },
 ): Promise<CollectionItem> {
+  if (deviceMode()) return local().then((m) => m.addToCollection(cardId, variant, extra));
   return request<CollectionItem>("/collection", {
     method: "POST",
     body: JSON.stringify({ card_id: cardId, ...variant, ...extra }),
@@ -263,15 +277,31 @@ export function updateItem(
   id: number,
   patch: Partial<Pick<CollectionItem, "quantity" | "condition" | "purchase_price" | "purchase_currency" | "notes">>,
 ): Promise<{ deleted: boolean }> {
+  if (deviceMode()) return local().then((m) => m.updateItem(id, patch));
   return request(`/collection/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
 
 export function refreshPrices(): Promise<{ refreshed: number; failed: number; remaining: number }> {
+  if (deviceMode()) return local().then((m) => m.refreshPrices());
   return request("/collection/refresh-prices", { method: "POST" });
+}
+
+/** Offer text as a file download. */
+export function saveFile(name: string, type: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 /** Fetch the CSV export (through `request`, so the token header is sent). */
 export async function downloadCsv(): Promise<void> {
+  if (deviceMode()) {
+    saveFile("collection.csv", "text/csv", await (await local()).collectionCsv());
+    return;
+  }
   const headers = new Headers();
   if (token()) headers.set("X-API-Token", token());
   const response = await fetch(`${apiBase()}/collection/export.csv`, { headers });

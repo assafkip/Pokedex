@@ -6,6 +6,7 @@ import ResultCard from "@/components/results/ResultCard.vue";
 import { useCollection } from "@/composables/useCollection";
 import { identifyBatch, identifyOne, type BatchCard, type BatchResponse } from "@/lib/app";
 import { downscaleForUpload } from "@/lib/image";
+import { deviceMode } from "@/lib/server";
 
 type Mode = "single" | "multi" | "binder";
 const MODES: { id: Mode; label: string; hint: string }[] = [
@@ -18,6 +19,8 @@ const BATCH_MAX_SIDE = 3200;
 
 const collection = useCollection();
 const mode = ref<Mode>("single");
+/** On-device scanning handles one card per photo for now. */
+const singleOnly = deviceMode();
 const busy = ref(false);
 const error = ref("");
 const photoUrl = ref("");
@@ -75,13 +78,17 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
         type="button"
         role="tab"
         :aria-selected="mode === option.id"
-        class="chip px-2"
+        class="chip px-2 disabled:opacity-40"
+        :disabled="singleOnly && option.id !== 'single'"
         @click="mode = option.id"
       >
         {{ option.label }}
       </button>
     </div>
     <p class="text-sm text-muted-foreground">{{ hint }}</p>
+    <p v-if="singleOnly" class="text-xs text-muted-foreground">
+      Multi-card and binder-page scanning are not available on this device yet.
+    </p>
 
     <div class="grid grid-cols-2 gap-3">
       <label class="btn-holo cursor-pointer" :aria-disabled="busy">

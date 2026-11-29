@@ -43,3 +43,7 @@ dmypy.json
 
 # Native web bundle (rebuilt by `npm run build:native`)
 frontend/dist-native/
+
+# Copied from node_modules at build time; downloaded card data is never committed
+frontend/public/ort/
+frontend/public/data/
