@@ -1,7 +1,8 @@
 # Running without any server: on-device recognition
 
-Status: **detection, straightening and matching are built and verified against the server; number
-reading, the verdict rules, storage and the app wiring are not.** The
+Status: **the recogniser itself is built and measured on real photos (86% against the server's
+92%, none exact-but-wrong). It is not yet wired into the app, and storage, pricing and model
+delivery are still server-based.** The
 shipped apps still need the Python server.
 
 ## Why a dataset alone is not enough
@@ -73,19 +74,35 @@ browser engine, against the server on the same 162 photos:
 | Detection time | about 0.1 s |
 | Whole chain per photo | about 1.1 s (one thread, shared cloud CPU) |
 
-The server's full pipeline scores 149 of 162 on the same photos. The gap of 11–14 cards is what
-number reading and the other signals add, and those are not ported yet. Nothing here has run on a
-phone. The server's sub-pixel corner refit is also not ported.
+### The complete on-device recogniser against the server
 
-Added for this: `frontend/src/recognizer/geometry.ts` and `detect.ts` (OpenCV.js, Apache-2.0,
-13 MB).
+`frontend/src/recognizer/recognize.ts` joins detection, straightening, both fingerprints, number
+reading and the decision rules. Run in a browser engine on the 162 real listing photos:
+
+| Measure | On-device code | Server |
+| --- | --- | --- |
+| Correct card ranked first | 139 (86%) | 149 (92%) |
+| Correct card in the top five | 144 | 152 |
+| Shown as exact | 73 (45%) | 83 (51%) |
+| **Exact but wrong** | **0** | **0** |
+| Number read correctly (straightened cards) | 81 | 79 |
+| Time per photo | p50 2.1 s, p95 3.1 s (one thread, shared cloud CPU) | 0.5 s (four threads) |
+
+The on-device code is 10 cards behind the server. It does not yet use the server's perceptual
+hashes, set-symbol match, name reading, sub-pixel corner refit or the retry for sleeves. Text
+reading uses the same PP-OCR models as the server (9.9 MB + 21.2 MB, Apache-2.0); the library's
+real input size differs from the fork's configured value and was matched to the library.
+
+Nothing here has run on a phone: speed and memory there are unknown.
+
+Files: `geometry.ts`, `detect.ts` (OpenCV.js, Apache-2.0, 13 MB), `resample.ts`, `embedder.ts`,
+`search.ts`, `ocr.ts`, `numberText.ts`, `recognize.ts`.
 
 ## What still has to be built
 
 1. ~~Card detection and straightening~~ (done for one card; multi-card and binder not ported).
-2. Number and name reading on the device (ONNX OCR models, or the phone's built-in text
-   recognition).
-3. The matching and verdict rules in TypeScript (port of fusion and `verdict.py`).
+2. ~~Number reading on the device~~ (done; name reading not ported).
+3. ~~Matching and verdict rules~~ (done in simplified form; hashes and set symbol not ported).
 4. Collection, sales and price cache in on-device storage, with backup export/import.
 5. Pricing fetched from TCGdex by the app; the comparable-sale rules ported.
 6. ~~A fingerprint export command~~ (done) and a published download location.
