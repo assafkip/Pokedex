@@ -65,3 +65,19 @@ Details and quotes in DATA_SOURCES.md §2. Consequences:
 | Free aggregate pricing disappears | No automated estimate | Provider abstraction; manual workflow unaffected |
 | Labelling 300+ photos is tedious | Weak evaluation | Start with 100; grow the set as cards are scanned and confirmed |
 | Binder detection needs a learned model | Extra work in Phase 3 | Decide from measured recall, not in advance |
+
+## State after the build (2026-11-29)
+
+- Recognition was never run end to end: the TCGdex image CDN was returning HTTP 503, so no index
+  could be built. Run `sync`, `index build` and `python main.py eval` on the Mac Mini first.
+- Multi-card and binder detection is classic edge detection, tested on synthetic scenes only. In
+  multi-card mode a card the detector misses is simply absent, so the screen asks you to count the
+  boxes. Binder mode infers missed pockets only when all three rows and columns are evident.
+- The evaluation dataset does not exist yet, and the harness still reports pokeum's metrics only;
+  variant accuracy and ambiguity rate from EVALUATION.md are not implemented.
+- No price history over time: only the latest aggregate is kept, alongside your recorded sales.
+- Purchase prices are assumed to be USD. Pokeum's TCGplayer/deck-list exports were replaced by one
+  CSV export.
+- A listing-title check is advisory text matching; the collector number must appear in the title
+  for a sale to pass without manual confirmation.
+- The app still carries pokeum's logo and name in the installed icon.

@@ -17,6 +17,7 @@ import {
 import { useAutoCapture } from "@/composables/useAutoCapture";
 import { useCamera } from "@/composables/useCamera";
 import { useCollection } from "@/composables/useCollection";
+import { addToCollection, type Variant } from "@/lib/app";
 import { useScanSession } from "@/composables/useScanSession";
 import type { CandidateOut } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -111,10 +112,21 @@ async function scan(): Promise<void> {
   autoCapture.disarm();
 }
 
-function save(chosen?: CandidateOut): void {
+async function save(chosen: CandidateOut | undefined, variant: Variant): Promise<void> {
   const card = session.accept(chosen);
   if (!card) return;
-  collection.add(card);
+  try {
+    await addToCollection(card.card_id, variant, {
+      quantity: 1,
+      condition: "",
+      purchase_price: null,
+      purchase_currency: null,
+    });
+    void collection.refresh();
+  } catch (cause) {
+    window.alert(cause instanceof Error ? cause.message : "Could not save the card.");
+    return;
+  }
   haptic([12, 35, 18]);
   savedName.value = card.name;
   window.clearTimeout(savedTimer);

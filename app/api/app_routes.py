@@ -172,6 +172,20 @@ def search_cards(request: Request, q: str = Query(..., min_length=2), limit: int
     }
 
 
+@router.get("/cards/{card_id}/variants")
+def card_variants(request: Request, card_id: str) -> dict:
+    """Return the card with the print variants the catalogue lists for it."""
+    card = _card_or_404(request, card_id)
+    return {
+        **card.as_dict(),
+        "release_year": card.release_year,
+        "language": "en",
+        "finish_options": finish_options(card),
+        "has_first_edition": card.has_first_edition,
+        "may_be_shadowless": card.set_id == "base1",
+    }
+
+
 # --- pricing ---------------------------------------------------------------
 class SaleIn(BaseModel):
     """A completed sale the user verified by hand."""

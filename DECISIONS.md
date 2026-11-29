@@ -1,6 +1,6 @@
 # Decision log
 
-All entries are **proposed** until approved. Evidence is in RESEARCH.md and DATA_SOURCES.md.
+D1–D13 were approved on 2026-11-29 with the instruction to build on the zero-cost path (pricing option C, English only). Evidence is in RESEARCH.md and DATA_SOURCES.md.
 
 | # | Decision | Status | Rationale | Alternatives rejected |
 | --- | --- | --- | --- | --- |

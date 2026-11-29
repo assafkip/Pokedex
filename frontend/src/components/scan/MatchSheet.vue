@@ -20,8 +20,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { PendingScan } from "@/composables/useScanSession";
+import VariantPicker from "@/components/results/VariantPicker.vue";
 import type { CandidateOut } from "@/lib/api";
-import { cardCode, variantLabel } from "@/lib/copy";
+import { identityLabel, type Identified, type Variant } from "@/lib/app";
+import { cardCode } from "@/lib/copy";
 
 const props = defineProps<{
   /** The verdict to confirm; null closes the sheet. */
@@ -30,7 +32,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /** Save the matched card, or the printing the user picked. */
-  save: [card?: CandidateOut];
+  save: [card: CandidateOut | undefined, variant: Variant];
   /** Leave without saving (close button, Esc, tap outside). */
   dismiss: [];
 }>();
@@ -42,6 +44,13 @@ const isWide = useMediaQuery("(min-width: 768px)");
 // to null would blank the content mid-animation.
 const shown = ref<PendingScan | null>(props.scan);
 const choosing = ref(false);
+/** The printing the user tapped in the chooser; its variant still has to be confirmed. */
+const picked = ref<CandidateOut | null>(null);
+const variant = ref<Variant | null>(null);
+const card = computed(() => picked.value ?? shown.value?.match ?? null);
+const identity = computed(() =>
+  picked.value ? null : ((shown.value?.result as Identified | undefined)?.identity ?? null),
+);
 const saveButton = ref<InstanceType<typeof Button> | null>(null);
 
 watch(
@@ -49,6 +58,7 @@ watch(
   (scan) => {
     if (!scan) return;
     shown.value = scan;
+    picked.value = null;
     // Same artwork, printings the signals could not separate: the user is the
     // tie-breaker, so open straight into the chooser.
     choosing.value = scan.result.status === "ambiguous";
@@ -106,7 +116,10 @@ function focusSave(event: Event): void {
                 type="button"
                 size="sm"
                 class="w-full cursor-pointer flex-nowrap rounded-none px-4 text-left hover:bg-accent/60 active:bg-accent"
-                @click="emit('save', option)"
+                @click="
+                  picked = option;
+                  choosing = false;
+                "
               >
                 <CardArt :card="option" class="w-10 shrink-0" />
                 <ItemContent class="min-w-0">
@@ -123,36 +136,49 @@ function focusSave(event: Event): void {
         </template>
 
         <template v-else>
-          <div class="flex items-start gap-4 p-4 pr-16">
-            <CardArt :card="shown.match" class="w-24 shrink-0" />
+          <div v-if="card" class="flex items-start gap-4 p-4 pr-16">
+            <CardArt :card="card" class="w-24 shrink-0" />
             <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <p
-                v-if="shown.result.status === 'uncertain'"
-                class="flex items-center gap-1.5 text-sm text-muted-foreground"
-              >
-                <CircleHelp class="size-4 shrink-0" aria-hidden="true" />
-                Low confidence
+              <p class="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <CircleHelp
+                  v-if="identity?.status !== 'exact'"
+                  class="size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {{ picked ? "Chosen by you" : identityLabel(identity) }}
               </p>
-              <SheetTitle class="text-xl leading-tight">{{
-                shown.match.name
-              }}</SheetTitle>
-              <SheetDescription class="text-base">{{
-                shown.match.set.name
-              }}</SheetDescription>
+              <SheetTitle class="text-xl leading-tight">{{ card.name }}</SheetTitle>
+              <SheetDescription class="text-base">{{ card.set.name }}</SheetDescription>
               <p class="text-sm text-muted-foreground tabular-nums">
-                {{ cardCode(shown.match) }}
+                {{ cardCode(card) }}
               </p>
-              <p v-if="variantLabel(shown.match)" class="pt-1 text-sm">
-                {{ variantLabel(shown.match) }}
+              <p
+                v-for="reason in identity?.reasons"
+                :key="reason"
+                class="text-xs text-amber-700 dark:text-amber-400"
+              >
+                {{ reason }}
               </p>
             </div>
+          </div>
+          <div v-if="card" class="px-4 pb-2">
+            <VariantPicker
+              :key="card.card_id"
+              v-model="variant"
+              :card-id="card.card_id"
+              :hints="identity?.variant"
+            />
           </div>
           <SheetFooter class="grid grid-cols-2 gap-3 p-4 pt-2">
             <Button variant="outline" size="lg" @click="choosing = true"
               >Not this one</Button
             >
-            <Button ref="saveButton" size="lg" @click="emit('save')"
-              >Save card</Button
+            <Button
+              ref="saveButton"
+              size="lg"
+              :disabled="!variant"
+              @click="variant && emit('save', picked ?? undefined, variant)"
+              >{{ variant ? "Save card" : "Confirm variant" }}</Button
             >
           </SheetFooter>
         </template>

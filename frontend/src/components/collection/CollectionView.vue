@@ -1,191 +1,194 @@
 <script setup lang="ts">
-import { Minus, Plus } from "@lucide/vue";
-import { computed, ref } from "vue";
+/** The collection: inventory, honest valuation, search, filter, sort and CSV export. */
+import { computed, onMounted, ref } from "vue";
 
-import BrandLogo from "@/components/BrandLogo.vue";
 import CardArt from "@/components/CardArt.vue";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@/components/ui/item";
 import { useCollection } from "@/composables/useCollection";
-import { cardCode, cardCount } from "@/lib/copy";
 import {
-  downloadFile,
-  EXPORT_FORMATS,
-  type ExportFormat,
-} from "@/lib/exporters";
-import { haptic } from "@/lib/haptics";
+  age,
+  detailHash,
+  downloadCsv,
+  listCollection,
+  money,
+  refreshPrices,
+  updateItem,
+  variantText,
+  type CollectionItem,
+  type CollectionSummary,
+} from "@/lib/app";
 
-const collection = useCollection();
-const { entries, totalCards } = collection;
+type Sort = "added" | "value" | "name";
+type Filter = "all" | "valued" | "unvalued";
+
+const shared = useCollection();
+const items = ref<CollectionItem[]>([]);
+const summary = ref<CollectionSummary | null>(null);
+const error = ref("");
+const loading = ref(true);
 const query = ref("");
+const sort = ref<Sort>("added");
+const filter = ref<Filter>("all");
+const refreshing = ref("");
 
-/** Entries matching every word of the search, against name, set, code and number. */
+async function load(): Promise<void> {
+  try {
+    const data = await listCollection();
+    items.value = data.items;
+    summary.value = data.summary;
+    shared.totalCards.value = data.summary.copies;
+    error.value = "";
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : "Could not load the collection.";
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+
 const shown = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return entries.value;
-  return entries.value.filter((entry) => {
-    const card = entry.card;
-    const haystack =
-      `${card.name} ${card.set.name} ${card.set.code ?? ""} ${card.number}`.toLowerCase();
-    return words.every((word) => haystack.includes(word));
+  const needle = query.value.trim().toLowerCase();
+  const list = items.value.filter((item) => {
+    if (filter.value === "valued" && !item.unit_value) return false;
+    if (filter.value === "unvalued" && item.unit_value) return false;
+    if (!needle) return true;
+    const text = `${item.card?.name ?? ""} ${item.card?.set.name ?? ""} ${item.card?.number ?? ""} ${item.card_id}`;
+    return text.toLowerCase().includes(needle);
   });
+  if (sort.value === "name") {
+    list.sort((a, b) => (a.card?.name ?? "").localeCompare(b.card?.name ?? ""));
+  } else if (sort.value === "value") {
+    // Unvalued cards sort last; they are unknown, not worth nothing.
+    list.sort((a, b) => (b.unit_value?.amount ?? -1) - (a.unit_value?.amount ?? -1));
+  } else {
+    list.sort((a, b) => b.id - a.id);
+  }
+  return list;
 });
 
-function exportAs(format: ExportFormat): void {
-  const stamp = new Date().toISOString().slice(0, 10);
-  downloadFile(
-    `pokeum-collection-${format.id}-${stamp}.${format.extension}`,
-    format.render(entries.value),
-    format.mime,
-  );
-  haptic(12);
+async function patch(item: CollectionItem, change: Parameters<typeof updateItem>[1]): Promise<void> {
+  try {
+    await updateItem(item.id, change);
+    await load();
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : "Update failed.";
+  }
 }
+
+function setPaid(item: CollectionItem, event: Event): void {
+  const text = (event.target as HTMLInputElement).value.trim();
+  const value = text === "" ? null : Number(text);
+  if (value !== null && !Number.isFinite(value)) return;
+  void patch(item, { purchase_price: value, purchase_currency: value === null ? null : "USD" });
+}
+
+async function refreshAll(): Promise<void> {
+  let failed = 0;
+  refreshing.value = "Refreshing prices…";
+  try {
+    for (let round = 0; round < 200; round += 1) {
+      const result = await refreshPrices();
+      failed = result.failed;
+      refreshing.value = `Refreshing prices… ${result.remaining} left`;
+      if (result.remaining === 0 || result.refreshed === 0) break;
+    }
+    await load();
+    refreshing.value = failed ? `${failed} price(s) could not be refreshed; older figures are kept and dated.` : "";
+  } catch (cause) {
+    refreshing.value = cause instanceof Error ? cause.message : "Refresh failed.";
+  }
+}
+
+const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Heavily Played", "Damaged"];
 </script>
 
 <template>
-  <main
-    class="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-12 md:px-6"
-  >
-    <template v-if="entries.length">
-      <div class="flex items-end justify-between gap-4 pt-6 pb-3">
-        <div>
-          <h1 class="text-xl leading-tight font-semibold tracking-tight">
-            Collection
-          </h1>
-          <p class="text-sm text-muted-foreground tabular-nums">
-            {{ cardCount(totalCards) }}
-          </p>
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger as-child>
-            <Button>Export</Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="w-64">
-            <DropdownMenuLabel>Export as</DropdownMenuLabel>
-            <DropdownMenuItem
-              v-for="format in EXPORT_FORMATS"
-              :key="format.id"
-              class="flex-col items-start gap-0"
-              @select="exportAs(format)"
-            >
-              <span class="font-medium">{{ format.label }}</span>
-              <span class="text-xs text-muted-foreground">{{
-                format.hint
-              }}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+  <main class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
+    <p v-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
+    <p v-if="loading" class="text-sm text-muted-foreground">Loading…</p>
+
+    <section v-if="summary" class="rounded-xl border p-4">
+      <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Estimated collection value</p>
+      <p v-for="total in summary.totals" :key="total.currency" class="tabular-nums">
+        <span class="text-2xl font-semibold">{{ money(total.total, total.currency) }}</span>
+        <span class="block text-xs text-muted-foreground">
+          {{ money(total.verified, total.currency) }} from verified sales ·
+          {{ money(total.aggregate, total.currency) }} from aggregated market prices
+        </span>
+      </p>
+      <p v-if="!summary.totals.length" class="text-lg font-semibold">No valuation yet</p>
+      <p class="mt-2 text-sm">
+        {{ summary.copies }} cards in {{ summary.entries }} entries.
+        <strong v-if="summary.unvalued_copies">
+          {{ summary.unvalued_copies }} card{{ summary.unvalued_copies === 1 ? "" : "s" }} ({{ summary.unvalued_entries }}
+          entr{{ summary.unvalued_entries === 1 ? "y" : "ies" }}) have no reliable valuation and are not in the total.
+        </strong>
+      </p>
+      <p class="text-xs text-muted-foreground">
+        {{ summary.note }} Aggregated prices do not reflect each card's condition.
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" :disabled="refreshing.startsWith('Refreshing')" @click="refreshAll">Refresh prices</Button>
+        <Button variant="outline" size="sm" :disabled="!items.length" @click="downloadCsv()">Export CSV</Button>
       </div>
+      <p v-if="refreshing" class="mt-2 text-xs" role="status">{{ refreshing }}</p>
+    </section>
 
-      <p
-        role="note"
-        class="mb-4 rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-      >
-        <span class="font-medium text-foreground"
-          >Only saved in this browser.</span
-        >
-        There is no account or cloud copy: clearing site data, a private window
-        or another device starts empty. Export your cards before you leave.
-      </p>
+    <div v-if="items.length" class="flex flex-wrap gap-2">
+      <Input v-model="query" type="search" placeholder="Search name, set or number" class="min-w-40 flex-1" />
+      <select v-model="filter" aria-label="Filter" class="h-9 rounded-md border bg-background px-2 text-sm">
+        <option value="all">All</option>
+        <option value="valued">Valued</option>
+        <option value="unvalued">No valuation</option>
+      </select>
+      <select v-model="sort" aria-label="Sort" class="h-9 rounded-md border bg-background px-2 text-sm">
+        <option value="added">Newest</option>
+        <option value="value">Value</option>
+        <option value="name">Name</option>
+      </select>
+    </div>
 
-      <Input
-        v-model="query"
-        type="search"
-        placeholder="Search name, set or number"
-        aria-label="Search collection"
-        class="mb-2"
-      />
-      <p
-        v-if="!shown.length"
-        class="py-8 text-center text-sm text-muted-foreground"
-      >
-        No cards match “{{ query }}”.
-      </p>
+    <p v-if="!loading && !items.length && !error" class="py-10 text-center text-muted-foreground">
+      No cards yet. <a href="#scan" class="underline">Scan</a> or <a href="#upload" class="underline">photograph</a> some.
+    </p>
 
-      <ItemGroup>
-        <Item
-          v-for="entry in shown"
-          :key="entry.card.card_id"
-          role="listitem"
-          size="sm"
-          class="flex-nowrap px-0"
-        >
-          <CardArt :card="entry.card" lazy class="w-10 shrink-0" />
-          <ItemContent class="min-w-0">
-            <ItemTitle class="w-full min-w-0 text-base">
-              <span class="truncate">{{ entry.card.name }}</span>
-            </ItemTitle>
-            <ItemDescription class="line-clamp-1">
-              {{ entry.card.set.name }} · {{ cardCode(entry.card) }}
-            </ItemDescription>
-          </ItemContent>
-          <ItemActions class="shrink-0 gap-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              :aria-label="`Remove one ${entry.card.name}`"
-              @click="collection.adjust(entry.card.card_id, -1)"
-            >
-              <Minus aria-hidden="true" />
-            </Button>
-            <span
-              class="w-6 text-center text-base tabular-nums"
-              aria-live="polite"
-            >
-              {{ entry.quantity }}
+    <ul class="flex flex-col gap-2">
+      <li v-for="item in shown" :key="item.id" class="flex gap-3 rounded-xl border p-3">
+        <a :href="detailHash(item.card_id, item)" class="w-14 shrink-0" :aria-label="`Details for ${item.card?.name ?? item.card_id}`">
+          <CardArt v-if="item.card" :card="item.card" lazy />
+        </a>
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <a :href="detailHash(item.card_id, item)" class="truncate font-semibold hover:underline">{{ item.card?.name ?? item.card_id }}</a>
+          <p class="text-xs text-muted-foreground">
+            <template v-if="item.card">{{ item.card.set.name }} · {{ item.card.number }} · </template>{{ variantText(item) }}
+          </p>
+          <p class="text-sm tabular-nums">
+            <template v-if="item.unit_value">
+              <span class="font-medium">{{ money(item.unit_value.amount, item.unit_value.currency) }}</span> each
+              <span class="block text-xs text-muted-foreground">
+                {{ item.unit_value.basis === "verified_sales_median" ? "median of your verified sales" : item.unit_value.basis }}
+                <template v-if="item.unit_value.retrieved_at"> · retrieved {{ age(item.unit_value.retrieved_at) }}</template>
+                <strong v-if="item.unit_value.stale" class="text-destructive"> · stale</strong>
+              </span>
+            </template>
+            <span v-else class="font-medium">No reliable valuation</span>
+          </p>
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="inline-flex items-center rounded-md border">
+              <button type="button" class="px-2.5 py-1" :aria-label="item.quantity === 1 ? 'Remove' : 'One fewer'" @click="patch(item, { quantity: item.quantity - 1 })">−</button>
+              <span class="min-w-6 text-center tabular-nums">{{ item.quantity }}</span>
+              <button type="button" class="px-2.5 py-1" aria-label="One more" @click="patch(item, { quantity: item.quantity + 1 })">+</button>
             </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              :aria-label="`Add one ${entry.card.name}`"
-              @click="collection.adjust(entry.card.card_id, 1)"
-            >
-              <Plus aria-hidden="true" />
-            </Button>
-          </ItemActions>
-        </Item>
-      </ItemGroup>
-    </template>
-
-    <template v-else>
-      <h1 class="sr-only">Collection</h1>
-      <Empty class="min-h-[60dvh]">
-        <EmptyHeader>
-          <EmptyMedia>
-            <BrandLogo variant="symbol" class="size-16" />
-          </EmptyMedia>
-          <EmptyTitle>No cards yet</EmptyTitle>
-          <EmptyDescription>Saved cards appear here.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button as-child>
-            <a href="#scan">Scan a card</a>
-          </Button>
-        </EmptyContent>
-      </Empty>
-    </template>
+            <select :value="item.condition" aria-label="Condition" class="h-8 rounded-md border bg-background px-1 text-sm" @change="patch(item, { condition: ($event.target as HTMLSelectElement).value })">
+              <option v-for="c in CONDITIONS" :key="c" :value="c">{{ c || "Condition not set" }}</option>
+            </select>
+            <label class="inline-flex items-center gap-1 text-xs text-muted-foreground">Paid $
+              <input :value="item.purchase_price ?? ''" inputmode="decimal" class="h-8 w-16 rounded-md border bg-background px-1 text-sm text-foreground" @change="setPaid(item, $event)" />
+            </label>
+          </div>
+        </div>
+      </li>
+    </ul>
   </main>
 </template>
