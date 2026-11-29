@@ -117,9 +117,26 @@ def export_mobile_index(data_dir: str | Path, out_dir: str | Path, language: str
         "languages": [language],
         "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    result["files"] = _copy_models(out)
+    _copy_models(out)
+    # Size and hash of every file, so the app downloads only what changed.
+    result["files"] = [
+        {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
+        for path in sorted(out.iterdir())
+        if path.is_file() and path.name != "manifest.json"
+    ]
     (out / "manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
+
+
+def _sha256(path: Path) -> str:
+    """Return the SHA-256 of a file, read in chunks."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _copy_models(out: Path) -> list[str]:

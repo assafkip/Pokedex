@@ -13,6 +13,8 @@ export interface IndexManifest {
   std: [number, number, number];
   languages: string[];
   built_at: string;
+  /** Every data file with its size and hash, so only changed files are downloaded. */
+  files: { name: string; bytes: number; sha256: string }[];
 }
 
 export interface IndexedCard {

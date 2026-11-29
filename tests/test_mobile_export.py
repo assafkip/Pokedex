@@ -59,6 +59,10 @@ def test_export_writes_rows_in_index_order(tmp_path: Path):
 
     assert manifest["rows"] == 2 and manifest["dim"] == 3
     assert manifest["embedder_id"] == "onnx:test" and manifest["resample"] == "pil-bicubic"
+    listed = {f["name"]: f for f in manifest["files"]}
+    assert {"cards.json", "emb_full.f16", "emb_art.f16"} <= set(listed)
+    assert listed["emb_full.f16"]["bytes"] == 12 and len(listed["emb_full.f16"]["sha256"]) == 64
+    assert json.loads((out / "manifest.json").read_text())["files"] == manifest["files"]
     decoded = np.fromfile(out / "emb_full.f16", dtype="<f2").reshape(2, 3)
     assert np.allclose(decoded, full)
     assert (out / "emb_art.f16").stat().st_size == 2 * 3 * 2

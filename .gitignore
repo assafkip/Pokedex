@@ -47,3 +47,5 @@ frontend/dist-native/
 # Copied from node_modules at build time; downloaded card data is never committed
 frontend/public/ort/
 frontend/public/data/
+frontend/dist-device/
+frontend/dist-hosted/

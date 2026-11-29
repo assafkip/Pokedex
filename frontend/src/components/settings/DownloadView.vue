@@ -4,13 +4,14 @@ import { computed, onMounted, ref } from "vue";
 
 import BrandLogo from "@/components/BrandLogo.vue";
 import { APP_NAME } from "@/lib/server";
-import { dataBundled, dataDownloaded, loadEngine, type Progress } from "@/local/engine";
+import { dataBundled, dataDownloaded, downloadSize, loadEngine, type Progress } from "@/local/engine";
 
 const emit = defineEmits<{ ready: [] }>();
 
 const state = ref<"checking" | "ask" | "loading" | "failed">("checking");
 const progress = ref<Progress | null>(null);
 const message = ref("");
+const size = ref<number | null>(null);
 const megabytes = (n: number) => `${Math.round(n / 1e6)} MB`;
 const percent = computed(() =>
   progress.value?.total ? Math.min(100, Math.round((progress.value.loaded / progress.value.total) * 100)) : null,
@@ -30,8 +31,16 @@ async function start(): Promise<void> {
 
 onMounted(async () => {
   // Shipped inside the app, or already on the device: start straight away, nothing to ask.
-  if (dataBundled || (await dataDownloaded())) await start();
-  else state.value = "ask";
+  if (dataBundled || (await dataDownloaded())) {
+    await start();
+    return;
+  }
+  try {
+    size.value = await downloadSize();
+  } catch {
+    message.value = "The card data cannot be reached right now. Check your connection.";
+  }
+  state.value = "ask";
 });
 </script>
 
@@ -48,8 +57,9 @@ onMounted(async () => {
         <h2 class="text-lg font-semibold">Download card data</h2>
         <p class="text-sm text-muted-foreground">
           To recognise cards without sending your photos anywhere, {{ APP_NAME }} keeps the card
-          catalogue and its recognition model on this device. This is a one-time download of about
-          <strong class="text-foreground">150 MB</strong>. Wi-Fi is recommended.
+          catalogue and its recognition model on this device. This is a download of
+          <strong class="text-foreground">{{ size ? megabytes(size) : "about 150 MB" }}</strong>;
+          later updates fetch only what changed. Wi-Fi is recommended.
         </p>
         <p v-if="message" class="text-sm text-destructive" role="alert">{{ message }}</p>
         <button type="button" class="btn-holo" @click="start">
@@ -63,7 +73,7 @@ onMounted(async () => {
         </div>
         <p class="text-sm text-muted-foreground tabular-nums" role="status">
           <template v-if="progress">
-            {{ megabytes(progress.loaded) }}<template v-if="progress.total"> of {{ megabytes(progress.total) }}</template>
+            {{ megabytes(progress.loaded) }} of {{ megabytes(progress.total) }}
           </template>
           <template v-else>Checking what is already on this device…</template>
         </p>

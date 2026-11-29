@@ -10,19 +10,22 @@ import type { IndexManifest } from "@/recognizer/search";
 export const DATA_URL: string = ((import.meta.env.VITE_DATA_URL as string | undefined) ?? "./data/").replace(/\/?$/, "/");
 // Absolute, because the runtime otherwise resolves it against its own script folder.
 const ortPath = () => new URL("ort/", document.baseURI).href;
-const CACHE = "card-data-v1";
-const FILES = [
-  "manifest.json", "cards.json", "emb_full.f16", "emb_art.f16", "model.onnx",
-  "ocr_det.onnx", "ocr_rec.onnx", "ocr_keys.json",
-] as const;
+const CACHE = "card-data-v2";
+const MANIFEST_KEY = "app.dataManifest";
 
 export interface Progress {
   /** File being fetched. */
   file: string;
   /** Bytes received so far across all files. */
   loaded: number;
-  /** Total bytes, when the server reports sizes. */
-  total: number | null;
+  /** Total bytes to fetch. */
+  total: number;
+}
+
+export interface DataUpdate {
+  manifest: IndexManifest;
+  /** Bytes that would have to be downloaded (only files that changed). */
+  bytes: number;
 }
 
 let engine: Recognizer | null = null;
@@ -35,70 +38,121 @@ export const dataBundled = !/^https?:\/\//.test(DATA_URL);
 export const engineReady = () => engine !== null;
 export const dataInfo = () => manifest;
 
-/** True when every data file is already stored on the device. */
-export async function dataDownloaded(): Promise<boolean> {
+/** A file's address, versioned by its hash so a changed file is a different cache entry. */
+const keyOf = (file: { name: string; sha256: string }) => `${DATA_URL}${file.name}?v=${file.sha256.slice(0, 16)}`;
+
+function storedManifest(): IndexManifest | null {
   try {
-    const cache = await caches.open(CACHE);
-    for (const file of FILES) if (!(await cache.match(DATA_URL + file))) return false;
-    return true;
+    const text = localStorage.getItem(MANIFEST_KEY);
+    return text ? (JSON.parse(text) as IndexManifest) : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-async function fetchFile(file: string, onBytes: (n: number) => void): Promise<ArrayBuffer> {
-  const url = DATA_URL + file;
+async function remoteManifest(): Promise<IndexManifest> {
+  const response = await fetch(`${DATA_URL}manifest.json`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Could not reach the card data (HTTP ${response.status}).`);
+  return (await response.json()) as IndexManifest;
+}
+
+async function missing(info: IndexManifest): Promise<IndexManifest["files"]> {
   const cache = await caches.open(CACHE).catch(() => null);
-  const hit = await cache?.match(url);
-  if (hit) {
-    const bytes = await hit.arrayBuffer();
-    onBytes(bytes.byteLength);
-    return bytes;
+  const absent = [];
+  for (const file of info.files) if (!(await cache?.match(keyOf(file)))) absent.push(file);
+  return absent;
+}
+
+/** True when a complete set of card data is already stored on the device. */
+export async function dataDownloaded(): Promise<boolean> {
+  const info = storedManifest();
+  return info !== null && (await missing(info)).length === 0;
+}
+
+/** What a first download would fetch, for the size shown before asking. */
+export async function downloadSize(): Promise<number> {
+  return (await remoteManifest()).files.reduce((sum, f) => sum + f.bytes, 0);
+}
+
+/**
+ * Is newer card data published? Returns what an update would download, or null
+ * when the device is up to date, offline, or the data is bundled in the app.
+ */
+export async function checkForUpdate(): Promise<DataUpdate | null> {
+  if (dataBundled) return null;
+  const current = storedManifest();
+  try {
+    const remote = await remoteManifest();
+    if (current && remote.built_at === current.built_at) return null;
+    const bytes = (await missing(remote)).reduce((sum, f) => sum + f.bytes, 0);
+    return { manifest: remote, bytes };
+  } catch {
+    return null;
   }
-  const response = await fetch(url);
-  if (!response.ok || !response.body) throw new Error(`Could not download ${file} (HTTP ${response.status}).`);
+}
+
+async function fetchFile(file: IndexManifest["files"][number], onBytes: (n: number) => void): Promise<ArrayBuffer> {
+  const key = keyOf(file);
+  // Data shipped inside the app is read in place; copying it into the cache would store it twice.
+  const cache = dataBundled ? null : await caches.open(CACHE).catch(() => null);
+  const hit = await cache?.match(key);
+  if (hit) return hit.arrayBuffer();
+  const response = await fetch(key);
+  if (!response.ok || !response.body) throw new Error(`Could not download ${file.name} (HTTP ${response.status}).`);
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
+  const bytes = new Uint8Array(file.bytes);
+  let offset = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
-    size += value.byteLength;
+    if (offset + value.byteLength > bytes.byteLength) throw new Error(`${file.name} is larger than its manifest entry.`);
+    bytes.set(value, offset);
+    offset += value.byteLength;
     onBytes(value.byteLength);
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  await cache?.put(url, new Response(bytes, { headers: { "Content-Length": String(size) } })).catch(() => undefined);
+  if (offset !== file.bytes) throw new Error(`${file.name} arrived incomplete.`);
+  await cache?.put(key, new Response(bytes, { headers: { "Content-Length": String(offset) } })).catch(() => undefined);
   return bytes.buffer;
 }
 
-/** Download (or load from device storage) the card data and start the recogniser. */
+/** Download the files of a manifest that are not on the device yet, then make it current. */
+export async function downloadData(info: IndexManifest, onProgress?: (p: Progress) => void): Promise<void> {
+  const todo = await missing(info);
+  const total = todo.reduce((sum, f) => sum + f.bytes, 0);
+  let loaded = 0;
+  for (const file of todo) {
+    await fetchFile(file, (n) => {
+      loaded += n;
+      onProgress?.({ file: file.name, loaded, total });
+    });
+  }
+  localStorage.setItem(MANIFEST_KEY, JSON.stringify(info));
+  // Drop files that belong to older data.
+  const cache = await caches.open(CACHE).catch(() => null);
+  const keep = new Set(info.files.map((f) => new URL(keyOf(f), document.baseURI).href));
+  for (const request of (await cache?.keys()) ?? []) if (!keep.has(request.url)) await cache?.delete(request);
+}
+
+/** Load the card data (downloading it first if needed) and start the recogniser. */
 export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
   if (engine) return Promise.resolve();
   if (!loading) {
     loading = (async () => {
-      let loaded = 0;
-      let total: number | null = null;
-      try {
-        const sizes = await Promise.all(
-          FILES.map(async (f) => Number((await fetch(DATA_URL + f, { method: "HEAD" })).headers.get("content-length") ?? NaN)),
-        );
-        if (sizes.every(Number.isFinite)) total = sizes.reduce((a, b) => a + b, 0);
-      } catch {
-        total = null;
+      let info = dataBundled ? await remoteManifest() : storedManifest();
+      if (dataBundled) {
+        // Nothing to download or remember: the files are part of the app.
+      } else if (!info || (await missing(info)).length > 0) {
+        info = await remoteManifest();
+        await downloadData(info, onProgress);
       }
-      const get = async (file: string) =>
-        fetchFile(file, (n) => {
-          loaded += n;
-          onProgress?.({ file, loaded, total });
-        });
-      const text = async (file: string) => JSON.parse(new TextDecoder().decode(await get(file)));
-      const info = (await text("manifest.json")) as IndexManifest;
+      if (!info) throw new Error("The card data could not be loaded.");
+      const byName = new Map(info.files.map((f) => [f.name, f]));
+      const get = async (name: string) => {
+        const file = byName.get(name);
+        if (!file) throw new Error(`The card data is missing ${name}.`);
+        return fetchFile(file, () => undefined);
+      };
+      const text = async (name: string) => JSON.parse(new TextDecoder().decode(await get(name)));
       const [{ decodeCards, decodeFloat16 }, { Embedder }, { TextReader }, { Recognizer: Engine }] = await Promise.all([
         import("@/recognizer/search"), import("@/recognizer/embedder"), import("@/recognizer/ocr"),
         import("@/recognizer/recognize"),

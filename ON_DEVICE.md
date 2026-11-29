@@ -32,17 +32,53 @@ tests. `python main.py export-mobile` writes the whole data bundle, models inclu
 
 ### Delivering the card data
 
-**Decision (2026-11-29): bundle the card data inside the app and refresh it with app updates,**
-as the apps that document their approach do (PokéCardex keeps everything on the device; Delver
-ships its database with app releases). `npm run sync` builds the app and copies `data/mobile` into
-it; bundled data starts without any download prompt. The download-on-first-run path remains
-available through `VITE_DATA_URL`.
+**Decision (revised 2026-11-29): host the card data outside the app** so the store download is
+small and the data can be refreshed without an app update. Bundling remains possible.
 
-- **Bundled in the app** (what the test build does): copy `data/mobile` to
-  `frontend/dist-native/data` before `npx cap sync`. No hosting at all; the app is about 160 MB.
-- **Downloaded on first run:** host the same folder as static files (for example a GitHub release)
-  and build with `VITE_DATA_URL=<that address>/`. Smaller install, and new sets ship without an
-  app update.
+| | Data hosted (chosen) | Data bundled |
+| --- | --- | --- |
+| Android app size (debug build, measured) | 19.5 MB | 163 MB |
+| First run | Downloads 159 MB once, with the size shown first | Starts at once |
+| New sets | Publish new files; the app offers an update and fetches only changed files | New app release |
+| Needs | A static file host that allows cross-origin downloads | Nothing |
+
+How it works:
+
+- `python main.py export-mobile` writes the data folder; its manifest lists every file with size
+  and SHA-256.
+- Build the app with `VITE_DATA_URL=<address of that folder>/`.
+- The app stores each file on the device under its hash. Later starts contact the host only when
+  the user taps "Check for new card data" in Settings (or on a fresh install).
+- Checked in a browser engine with the data on a separate origin: first download fetched all seven
+  files; a restart fetched nothing; after publishing a changed catalogue the app offered a 3 MB
+  update and fetched only `cards.json`.
+
+Hosts (the app runs in a web view, so the host must send cross-origin headers):
+
+| Host | Cross-origin downloads | Status |
+| --- | --- | --- |
+| Hugging Face Hub | Yes | VERIFIED 2026-11-29 (header returned for the app's origin) |
+| GitHub Releases | No header on the download | VERIFIED 2026-11-29: not usable directly |
+| Cloudflare R2, GitHub Pages | Expected to work | UNVERIFIED |
+
+Publishing the folder is distribution under the publisher's name; the open legal question about
+fingerprints made from card pictures applies. The files stay on the phone after download
+(about 160 MB of storage): recognising cards without a server requires them there.
+
+To bundle instead: build without `VITE_DATA_URL` and run `npm run sync`, which copies
+`data/mobile` into the app.
+
+### Making the data smaller
+
+| Change | Saves | Effect on accuracy |
+| --- | --- | --- |
+| 8-bit image model | 64 MB | Measured: 132 instead of 135 correct on 162 real photos; not adopted |
+| English-only text model (PP-OCRv5, 7.8 MB) in place of the multilingual one (21.2 MB) | 13 MB | Untested; would rule out Japanese and Chinese text |
+| 8-bit fingerprints instead of half-precision | 18 MB | Untested |
+| Drop the artwork fingerprints | 18 MB | Untested; the server design uses them to separate look-alikes |
+| Phone's built-in text reading in place of both text models | 31 MB of download | Untested; adds about 38 MB to the iPhone app |
+
+Only the first has been measured. Each of the others needs the 162-photo test before adoption.
 
 The current bundle was built from stand-in pictures because the TCGdex image server was down, and
 whether a fingerprint file derived from card pictures may be distributed is an open legal question

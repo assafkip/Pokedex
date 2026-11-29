@@ -6,7 +6,7 @@ import ConnectView from "@/components/settings/ConnectView.vue";
 import { Button } from "@/components/ui/button";
 import { downloadCsv, saveFile } from "@/lib/app";
 import { APP_NAME, APP_VERSION, checkServer, deviceMode, forgetServer, isNative, serverToken, serverUrl, setMode } from "@/lib/server";
-import { dataInfo } from "@/local/engine";
+import { checkForUpdate, dataBundled, dataInfo, downloadData, type DataUpdate, type Progress } from "@/local/engine";
 
 const status = ref("Checking…");
 const good = ref(false);
@@ -15,6 +15,28 @@ const editing = ref(false);
 const onDevice = deviceMode();
 const info = dataInfo();
 const backupNote = ref("");
+const update = ref<DataUpdate | null>(null);
+const updateNote = ref(dataBundled ? "Card data is part of the app and is refreshed with app updates." : "");
+const megabytes = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
+
+async function lookForUpdate(): Promise<void> {
+  if (dataBundled) return;
+  updateNote.value = "Checking…";
+  update.value = await checkForUpdate();
+  updateNote.value = update.value ? "" : "Card data is up to date.";
+}
+
+async function applyUpdate(): Promise<void> {
+  if (!update.value) return;
+  try {
+    await downloadData(update.value.manifest, (p: Progress) => {
+      updateNote.value = `Downloading… ${megabytes(p.loaded)} of ${megabytes(p.total)}`;
+    });
+    window.location.reload();
+  } catch (cause) {
+    updateNote.value = cause instanceof Error ? cause.message : "The update failed. Your current data is unchanged.";
+  }
+}
 
 async function backup(): Promise<void> {
   const { backupJson } = await import("@/local/backend");
@@ -39,7 +61,10 @@ function useDevice(): void {
 }
 
 async function check(): Promise<void> {
-  if (onDevice) return;
+  if (onDevice) {
+    await lookForUpdate();
+    return;
+  }
   const result = await checkServer(serverUrl(), serverToken());
   good.value = result.ok;
   status.value = result.ok ? `Connected · ${result.cards?.toLocaleString()} cards in the catalogue` : result.message;
@@ -72,6 +97,18 @@ function connected(): void {
       <p v-if="info" class="text-sm text-muted-foreground">
         Card data: {{ info.rows.toLocaleString() }} cards, built {{ info.built_at.slice(0, 10) }}.
       </p>
+      <div v-if="update" class="rounded-xl border bg-background/50 p-3 text-sm">
+        <p class="font-medium">
+          Newer card data is available ({{ update.manifest.rows.toLocaleString() }} cards, built
+          {{ update.manifest.built_at.slice(0, 10) }}).
+        </p>
+        <p class="text-muted-foreground">Download size: {{ megabytes(update.bytes) }}. Only changed files are fetched.</p>
+        <Button class="mt-2" size="sm" @click="applyUpdate">Update card data</Button>
+      </div>
+      <p v-if="updateNote" class="text-sm text-muted-foreground" role="status">{{ updateNote }}</p>
+      <div v-if="!dataBundled && !update">
+        <Button variant="secondary" size="sm" @click="lookForUpdate">Check for new card data</Button>
+      </div>
       <div><Button variant="outline" size="sm" @click="editing = true">Use my own server instead</Button></div>
     </section>
     <section v-else class="surface flex flex-col gap-3 p-4">
