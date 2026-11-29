@@ -113,9 +113,17 @@ def api_token() -> str:
     return get("API_TOKEN", "")
 
 
-def cors_origins() -> list[str]:
-    """Extra browser origins allowed to call the API (comma-separated; default none).
+# Origins the iOS and Android store builds load their bundled web app from.
+NATIVE_APP_ORIGINS = ("capacitor://localhost", "https://localhost", "http://localhost")
 
-    The bundled web app is served from the same origin and needs no entry here.
+
+def cors_origins() -> list[str]:
+    """Browser origins allowed to call the API across origins.
+
+    Always includes the store apps' own origins, so the mobile apps can reach a
+    self-hosted server (set ``API_TOKEN``; the origin alone is not a secret).
+    ``CORS_ORIGINS`` adds more, comma-separated. The bundled web app is
+    same-origin and needs no entry.
     """
-    return [o.strip() for o in get("CORS_ORIGINS", "").split(",") if o.strip()]
+    extra = [o.strip() for o in get("CORS_ORIGINS", "").split(",") if o.strip()]
+    return [*NATIVE_APP_ORIGINS, *extra]

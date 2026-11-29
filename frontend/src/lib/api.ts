@@ -1,12 +1,11 @@
-/** Typed client for the pokeum recognizer API.
+/** Typed client for the recognizer API. The server address comes from `@/lib/server`. */
 
-Defaults to same-origin `/api` (the Vite proxy). Set `VITE_API_BASE` to a full
-URL (e.g. a tunneled API host) to call the recognizer cross-origin — the API
-sends permissive CORS headers.
-*/
+import { apiBase, serverToken } from "@/lib/server";
 
-const API_BASE: string =
-  (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
+function authHeaders(): Record<string, string> {
+  const token = serverToken();
+  return token ? { "X-API-Token": token } : {};
+}
 
 /** A non-2xx answer from the API; `status` lets callers tell "busy" from "broken". */
 export class ApiError extends Error {
@@ -83,9 +82,10 @@ export async function identify(
   const query = new URLSearchParams({ top_k: String(topK) });
   if (requireDetection) query.set("require_detection", "true");
   if (guideMargin !== undefined) query.set("guide_margin", String(guideMargin));
-  const response = await fetch(`${API_BASE}/identify?${query}`, {
+  const response = await fetch(`${apiBase()}/identify?${query}`, {
     method: "POST",
     body: form,
+    headers: authHeaders(),
   });
   if (!response.ok) {
     throw new ApiError(
@@ -113,9 +113,10 @@ export async function identifyBurst(
   );
   const query = new URLSearchParams({ top_k: String(topK) });
   if (guideMargin !== undefined) query.set("guide_margin", String(guideMargin));
-  const response = await fetch(`${API_BASE}/identify/burst?${query}`, {
+  const response = await fetch(`${apiBase()}/identify/burst?${query}`, {
     method: "POST",
     body: form,
+    headers: authHeaders(),
   });
   if (!response.ok) {
     throw new ApiError(
@@ -128,7 +129,9 @@ export async function identifyBurst(
 
 /** URL of a card's reference image (served by the API from its cache). */
 export function cardImageUrl(cardId: string): string {
-  return `${API_BASE}/cards/${encodeURIComponent(cardId)}/image`;
+  const token = serverToken();
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  return `${apiBase()}/cards/${encodeURIComponent(cardId)}/image${query}`;
 }
 
 /**
@@ -148,7 +151,7 @@ export async function health(): Promise<{
   cards_indexed: number;
   embedder_id: string;
 }> {
-  const response = await fetch(`${API_BASE}/health`);
+  const response = await fetch(`${apiBase()}/health`, { headers: authHeaders() });
   if (!response.ok) {
     throw new ApiError(
       response.status,

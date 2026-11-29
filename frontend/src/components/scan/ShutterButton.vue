@@ -10,7 +10,7 @@ defineProps<{
 </script>
 
 <template>
-  <!-- A lens with a pupil, the logo's own idea, in neutral tokens (never the red/white split circle). -->
+  <!-- A foil ring around a plain lens. -->
   <Button
     variant="ghost"
     aria-label="Scan card"
@@ -21,7 +21,7 @@ defineProps<{
   >
     <span
       aria-hidden="true"
-      class="absolute inset-0 rounded-full border-[3px] border-foreground"
+      class="absolute inset-0 rounded-full bg-[image:var(--holo)] [mask:radial-gradient(farthest-side,transparent_calc(100%-4px),#000_calc(100%-3px))]"
     />
     <span
       aria-hidden="true"

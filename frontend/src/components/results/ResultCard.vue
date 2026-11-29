@@ -5,7 +5,6 @@ import { computed, ref, watch } from "vue";
 import CardArt from "@/components/CardArt.vue";
 import ValuationPanel from "@/components/results/ValuationPanel.vue";
 import VariantPicker from "@/components/results/VariantPicker.vue";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CandidateOut } from "@/lib/api";
 import {
@@ -122,14 +121,14 @@ const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Hea
 </script>
 
 <template>
-  <article class="flex flex-col gap-3 rounded-xl border p-3">
+  <article class="surface flex flex-col gap-3 p-4">
     <header class="flex items-center gap-2">
-      <span class="grid size-7 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background">
+      <span class="grid size-7 shrink-0 place-items-center rounded-full bg-[image:var(--holo)] text-sm font-bold text-[oklch(0.18_0.05_285)]">
         {{ entry.slot }}
       </span>
       <span
-        class="rounded-full px-2 py-0.5 text-xs font-medium"
-        :class="identity?.status === 'exact' ? 'bg-emerald-600 text-white' : identity?.status === 'not_identified' || !identity ? 'bg-destructive text-white' : 'bg-amber-500 text-black'"
+        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+        :class="identity?.status === 'exact' ? 'bg-good text-black' : identity?.status === 'not_identified' || !identity ? 'bg-destructive text-black' : 'bg-warn text-black'"
       >
         {{ error && !result ? "Failed" : identityLabel(identity) }}
       </span>
@@ -142,13 +141,13 @@ const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Hea
     <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
 
     <div v-if="chosen" class="flex gap-3">
-      <CardArt :card="chosen" class="w-20 shrink-0" />
+      <CardArt :card="chosen" class="w-24 shrink-0" />
       <div class="min-w-0 flex-1">
-        <p class="truncate text-base font-semibold">{{ chosen.name }}</p>
+        <p class="truncate text-lg font-bold">{{ chosen.name }}</p>
         <p class="text-sm text-muted-foreground">{{ chosen.set.name }} · {{ cardCode(chosen) }}</p>
         <p v-if="!fromScan" class="text-xs text-muted-foreground">Chosen by you</p>
         <template v-if="fromScan">
-          <p v-for="reason in identity?.reasons" :key="reason" class="text-xs text-amber-700 dark:text-amber-400">
+          <p v-for="reason in identity?.reasons" :key="reason" class="text-xs text-warn">
             {{ reason }}
           </p>
         </template>
@@ -166,7 +165,7 @@ const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Hea
           v-for="option in options"
           :key="option.card_id"
           type="button"
-          class="flex items-center gap-2 rounded-lg border p-1.5 pr-3 text-left text-sm hover:bg-accent"
+          class="flex items-center gap-2 rounded-xl border bg-secondary/50 p-1.5 pr-3 text-left text-sm hover:bg-accent"
           @click="choose(option)"
         >
           <CardArt :card="option" lazy class="w-8" />
@@ -178,34 +177,34 @@ const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Hea
     <template v-if="chosen && confirmed">
       <VariantPicker :key="chosen.card_id" v-model="variant" :card-id="chosen.card_id" :hints="fromScan ? identity?.variant : undefined" />
       <ValuationPanel v-if="variant" :card-id="chosen.card_id" :variant="variant">
-        <a :href="detailHash(chosen.card_id, variant)" class="underline underline-offset-2">Sales &amp; details</a>
+        <a :href="detailHash(chosen.card_id, variant)" class="link">Sales &amp; details</a>
       </ValuationPanel>
       <div class="flex flex-wrap items-end gap-2">
         <label class="text-xs text-muted-foreground">Qty
           <Input v-model.number="quantity" type="number" min="1" max="999" class="w-16" />
         </label>
         <label class="text-xs text-muted-foreground">Condition (your judgement)
-          <select v-model="condition" class="block h-9 rounded-md border bg-background px-2 text-sm text-foreground">
+          <select v-model="condition" class="field block">
             <option v-for="c in CONDITIONS" :key="c" :value="c">{{ c || "Not set" }}</option>
           </select>
         </label>
         <label class="text-xs text-muted-foreground">Paid (USD)
           <Input v-model="paid" inputmode="decimal" placeholder="optional" class="w-24" />
         </label>
-        <Button :disabled="!variant || busy" @click="add">Add to collection</Button>
+        <button type="button" class="btn-holo min-h-10 px-5 text-sm" :disabled="!variant || busy" @click="add">Add to collection</button>
       </div>
       <p v-if="!variant" class="text-xs text-muted-foreground">Confirm the variant above to see pricing and add the card.</p>
-      <p v-if="added" class="text-sm text-emerald-700 dark:text-emerald-400">{{ added }}</p>
+      <p v-if="added" class="text-sm font-medium text-good">{{ added }}</p>
     </template>
 
-    <footer class="flex flex-wrap gap-3 text-sm">
-      <button type="button" class="underline underline-offset-2" @click="searching = !searching">
+    <footer class="flex flex-wrap gap-x-4 gap-y-2 border-t pt-3 text-sm">
+      <button type="button" class="link" @click="searching = !searching">
         {{ chosen ? "Wrong card? Search" : "Search manually" }}
       </button>
-      <button v-if="chosen && confirmed && !fromScan || (confirmed && identity?.status !== 'exact' && options.length > 1)" type="button" class="underline underline-offset-2" @click="confirmed = false">
+      <button v-if="(chosen && confirmed && !fromScan) || (confirmed && identity?.status !== 'exact' && options.length > 1)" type="button" class="link" @click="confirmed = false">
         Show candidates
       </button>
-      <label class="cursor-pointer underline underline-offset-2">
+      <label class="link cursor-pointer">
         {{ busy ? "Working…" : "Rescan this card" }}
         <input ref="fileInput" type="file" accept="image/*" capture="environment" class="sr-only" :disabled="busy" @change="rescan" />
       </label>
@@ -217,7 +216,7 @@ const CONDITIONS = ["", "Near Mint", "Lightly Played", "Moderately Played", "Hea
         v-for="hit in hits"
         :key="hit.card_id"
         type="button"
-        class="flex items-center gap-2 rounded-lg border p-1.5 text-left text-sm hover:bg-accent"
+        class="flex items-center gap-2 rounded-xl border bg-secondary/50 p-1.5 text-left text-sm hover:bg-accent"
         @click="choose(hit)"
       >
         <CardArt :card="hit" lazy class="w-8" />

@@ -97,13 +97,13 @@ async function remove(saleId: number | null): Promise<void> {
 
 <template>
   <main class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-    <a href="#collection" class="text-sm underline underline-offset-2">← Collection</a>
+    <a href="#collection" class="link text-sm">← Collection</a>
     <p v-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
 
-    <section v-if="card" class="flex gap-4">
-      <CardArt :card="card" class="w-32 shrink-0" />
+    <section v-if="card" class="surface-holo flex gap-4 p-4">
+      <CardArt :card="card" class="w-36 shrink-0" />
       <div class="min-w-0">
-        <h1 class="text-xl font-semibold">{{ card.name }}</h1>
+        <h1 class="text-2xl font-bold tracking-tight">{{ card.name }}</h1>
         <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
           <dt class="text-muted-foreground">Set</dt><dd>{{ card.set.name }} ({{ card.set.id }})</dd>
           <dt class="text-muted-foreground">Number</dt><dd>{{ card.number }}</dd>
@@ -113,32 +113,32 @@ async function remove(saleId: number | null): Promise<void> {
           <dt class="text-muted-foreground">Variant</dt><dd>{{ variantText(variant) }}</dd>
           <dt class="text-muted-foreground">Condition</dt><dd>Not assessed — a photo cannot establish condition or grade</dd>
         </dl>
-        <button type="button" class="mt-1 text-sm underline underline-offset-2" @click="changing = !changing">Wrong variant?</button>
+        <button type="button" class="link mt-2 text-sm" @click="changing = !changing">Wrong variant?</button>
       </div>
     </section>
-    <div v-if="changing" class="rounded-lg border p-3">
+    <div v-if="changing" class="surface p-4">
       <VariantPicker v-model="other" :card-id="cardId" />
-      <a v-if="other" :href="detailHash(cardId, other)" class="mt-2 inline-block text-sm underline">View {{ variantText(other) }}</a>
+      <a v-if="other" :href="detailHash(cardId, other)" class="link mt-2 inline-block text-sm">View {{ variantText(other) }}</a>
       <p class="mt-1 text-xs text-muted-foreground">Sales and collection entries are kept per variant. To move a collection entry, remove it and add the right variant.</p>
     </div>
 
     <ValuationPanel ref="panel" :card-id="cardId" :variant="variant" @loaded="onValuation" />
 
     <section v-if="value" class="flex flex-col gap-2">
-      <h2 class="font-semibold">Completed sales history</h2>
+      <h2 class="text-lg font-bold">Completed sales history</h2>
       <p class="text-xs text-muted-foreground">
         Sales you looked up and recorded for this exact variant, newest first. Showing the last {{ value.comparable_sales.length }} of {{ value.sales_count }}.
       </p>
       <p v-for="note in value.sales_excluded" :key="note" class="text-xs text-muted-foreground">Not counted: {{ note }}.</p>
-      <ul class="flex flex-col divide-y rounded-lg border">
+      <ul class="surface flex flex-col divide-y">
         <li v-for="sale in value.comparable_sales" :key="sale.sale_id ?? sale.recorded_at" class="flex items-start gap-2 p-2 text-sm">
           <div class="min-w-0 flex-1 tabular-nums">
-            <span class="font-medium">{{ money(sale.price, sale.currency) }}</span>
+            <span class="font-bold text-good">{{ money(sale.price, sale.currency) }}</span>
             <template v-if="sale.shipping != null"> + {{ money(sale.shipping, sale.currency) }} shipping</template>
             · {{ sale.sold_on }} · {{ sale.marketplace }}
             <template v-if="sale.condition"> · {{ sale.condition }}</template>
             <span v-if="sale.title" class="block truncate text-xs text-muted-foreground">{{ sale.title }}</span>
-            <a v-if="sale.url" :href="sale.url" target="_blank" rel="noopener noreferrer" class="text-xs underline">Original listing</a>
+            <a v-if="sale.url" :href="sale.url" target="_blank" rel="noopener noreferrer" class="link text-xs">Original listing</a>
             <span class="block text-xs text-muted-foreground">Entered by you on {{ sale.recorded_at.slice(0, 10) }}</span>
           </div>
           <button type="button" class="text-xs underline" @click="remove(sale.sale_id)">Delete</button>
@@ -148,7 +148,7 @@ async function remove(saleId: number | null): Promise<void> {
     </section>
 
     <section v-if="value" class="flex flex-col gap-1">
-      <h2 class="font-semibold">Price history</h2>
+      <h2 class="text-lg font-bold">Price history</h2>
       <p class="text-xs text-muted-foreground">
         Aggregated market prices (not sales), recorded each time this app retrieved a new figure.
       </p>
@@ -162,11 +162,11 @@ async function remove(saleId: number | null): Promise<void> {
       <p v-else class="text-sm">No price has been recorded yet.</p>
     </section>
 
-    <section v-if="value" class="flex flex-col gap-2 rounded-lg border p-3">
-      <h2 class="font-semibold">Verify a sale</h2>
+    <section v-if="value" class="surface flex flex-col gap-3 p-4">
+      <h2 class="text-lg font-bold">Verify a sale</h2>
       <ol class="list-decimal pl-5 text-sm text-muted-foreground">
         <li>
-          <a :href="value.search_url" target="_blank" rel="noopener noreferrer" class="text-foreground underline">Open eBay sold listings for this card</a>
+          <a :href="value.search_url" target="_blank" rel="noopener noreferrer" class="link">Open eBay sold listings for this card</a>
           (opens in your browser; this app never reads eBay itself).
         </li>
         <li>Pick sales of this exact card, variant and language. Skip graded cards, lots and anything not marked sold.</li>
@@ -197,7 +197,7 @@ async function remove(saleId: number | null): Promise<void> {
         <ul v-if="problems.length" class="col-span-2 list-disc pl-5 text-sm text-destructive" role="alert">
           <li v-for="problem in problems" :key="problem">{{ problem }}</li>
         </ul>
-        <Button type="submit" class="col-span-2" :disabled="saving">Record verified sale</Button>
+        <button type="submit" class="btn-holo col-span-2" :disabled="saving">Record verified sale</button>
         <Button v-if="canConfirm" type="button" variant="outline" class="col-span-2" :disabled="saving" @click="submit(true)">
           I checked the listing — record it anyway
         </Button>

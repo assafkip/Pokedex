@@ -1,60 +1,60 @@
 <script setup lang="ts">
+import { Camera, Images, Library, Settings } from "@lucide/vue";
+
 import BrandLogo from "@/components/BrandLogo.vue";
 import type { View } from "@/composables/useView";
 
 defineProps<{
-  /** The screen showing; its link is marked as the current page. */
+  /** The screen showing; its tab is marked as the current page. */
   view: View;
-  /** Cards in the collection, shown beside its link once there are any. */
+  /** Cards in the collection. */
   count: number;
 }>();
 
-// Full-height tabs: the active one carries a bar on the header's bottom edge, so the
-// current screen is shown by shape as well as colour. Narrow padding on phones keeps
-// three tabs plus the GitHub link on one line at 320 px.
-const tab =
-  "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-3 aria-[current=page]:text-foreground after:absolute after:inset-x-2 sm:after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-foreground after:opacity-0 aria-[current=page]:after:opacity-100";
+const TABS = [
+  { id: "scan", label: "Scan", icon: Camera },
+  { id: "upload", label: "Photos", icon: Images },
+  { id: "collection", label: "Collection", icon: Library },
+  { id: "settings", label: "Settings", icon: Settings },
+] as const;
 </script>
 
 <template>
   <header
-    class="sticky top-0 z-20 shrink-0 border-b bg-background pt-[env(safe-area-inset-top)]"
+    class="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b bg-background/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md"
   >
-    <!-- Full width on purpose: the mark sits at the screen's left edge, the
-         tabs at its right, while the content below keeps its centred column. -->
-    <div class="flex h-14 w-full items-stretch justify-between px-4 md:px-6">
-      <a
-        href="#scan"
-        aria-label="Go to scanner"
-        class="my-auto shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <BrandLogo variant="symbol" class="size-8" />
-      </a>
-      <nav aria-label="Main" class="-mr-2 flex items-stretch">
-        <a
-          href="#scan"
-          :class="tab"
-          :aria-current="view === 'scan' ? 'page' : undefined"
-          >Scan</a
-        >
-        <a
-          href="#upload"
-          :class="tab"
-          :aria-current="view === 'upload' ? 'page' : undefined"
-        >
-          Photos
-        </a>
-        <a
-          href="#collection"
-          :class="tab"
-          :aria-current="view === 'collection' ? 'page' : undefined"
-        >
-          Collection
-          <span v-if="count" class="tabular-nums">
-            {{ count }}<span class="sr-only"> cards</span>
-          </span>
-        </a>
-      </nav>
-    </div>
+    <a href="#scan" class="flex h-13 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <BrandLogo wordmark class="size-8" />
+    </a>
+    <a
+      v-if="count"
+      href="#collection"
+      class="rounded-full border bg-secondary/70 px-3 py-1 text-sm font-medium tabular-nums"
+    >
+      {{ count }} card{{ count === 1 ? "" : "s" }}
+    </a>
   </header>
+
+  <!-- Thumb-reach navigation: fixed to the bottom edge, above the home indicator. -->
+  <nav
+    aria-label="Main"
+    class="fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+  >
+    <ul class="mx-auto grid max-w-2xl grid-cols-4">
+      <li v-for="tab in TABS" :key="tab.id">
+        <a
+          :href="`#${tab.id}`"
+          :aria-current="view === tab.id || (tab.id === 'collection' && view === 'card') ? 'page' : undefined"
+          class="group flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none aria-[current=page]:text-foreground"
+        >
+          <span
+            class="grid h-8 w-14 place-items-center rounded-full transition-colors group-aria-[current=page]:bg-[image:var(--holo)] group-aria-[current=page]:text-[oklch(0.18_0.05_285)]"
+          >
+            <component :is="tab.icon" class="size-5" aria-hidden="true" />
+          </span>
+          {{ tab.label }}
+        </a>
+      </li>
+    </ul>
+  </nav>
 </template>

@@ -83,4 +83,15 @@ Details and quotes in DATA_SOURCES.md §2. Consequences:
   CSV export.
 - A listing-title check is advisory text matching; the collector number must appear in the title
   for a sale to pass without manual confirmation.
-- The app icon is still pokeum's.
+
+## Store apps (added 2026-11-29)
+
+- The apps are companions to a server each user runs. There are no user accounts and no hosted
+  service, so they are not usable by the general public as they stand.
+- Store accounts cost money (Apple US$99/year, Google US$25 once): the project is no longer $0 if
+  you publish.
+- An unofficial Pokémon-related app can be rejected or removed at the rights holder's request.
+- Reviewers need a publicly reachable HTTPS server; a Tailscale-only address will not pass review.
+- Untested on any device. The iOS project has never been compiled.
+- The server always allows the mobile apps' origins for cross-origin calls; set `API_TOKEN`.
+- "Holofolio" is a placeholder name that has not been checked for availability or trademarks.

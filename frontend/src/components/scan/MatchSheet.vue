@@ -155,7 +155,7 @@ function focusSave(event: Event): void {
               <p
                 v-for="reason in identity?.reasons"
                 :key="reason"
-                class="text-xs text-amber-700 dark:text-amber-400"
+                class="text-xs text-warn"
               >
                 {{ reason }}
               </p>

@@ -33,16 +33,16 @@ defineExpose({ reload: load });
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+  <div class="flex flex-col gap-3 rounded-xl border bg-background/50 p-3 text-sm">
     <p v-if="!data && loading" class="text-muted-foreground">Loading pricing…</p>
     <p v-if="error" class="text-destructive">{{ error }}</p>
     <template v-if="data">
       <div>
-        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p class="label-caps">
           Latest verified sale
         </p>
         <p v-if="data.latest_sale" class="tabular-nums">
-          <span class="text-base font-semibold">{{
+          <span class="text-xl font-bold text-good">{{
             money(data.latest_sale.price, data.latest_sale.currency)
           }}</span>
           on {{ data.latest_sale.sold_on }} · {{ data.latest_sale.marketplace }}
@@ -62,11 +62,11 @@ defineExpose({ reload: load });
       </div>
 
       <div>
-        <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p class="label-caps">
           Estimated market value — aggregated price, not a sale
         </p>
         <p v-for="estimate in data.estimates" :key="estimate.metric" class="tabular-nums">
-          <span class="text-base font-semibold">{{ money(estimate.amount, estimate.currency) }}</span>
+          <span class="holo-text text-xl font-bold">{{ money(estimate.amount, estimate.currency) }}</span>
           {{ estimate.metric }} via {{ estimate.source }}
           <span class="block text-xs text-muted-foreground">
             Provider updated {{ age(estimate.provider_updated_at) }} · retrieved
@@ -88,7 +88,7 @@ defineExpose({ reload: load });
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <button
           type="button"
-          class="inline-flex items-center gap-1 underline underline-offset-2 disabled:opacity-50"
+          class="link inline-flex items-center gap-1 disabled:opacity-50"
           :disabled="loading"
           @click="load(true)"
         >

@@ -67,14 +67,15 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
 
 <template>
   <main class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-    <div class="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="Scan mode">
+    <h1 class="text-2xl font-bold tracking-tight">Scan from a photo</h1>
+    <div class="grid grid-cols-3 gap-2" role="tablist" aria-label="Scan mode">
       <button
         v-for="option in MODES"
         :key="option.id"
         type="button"
         role="tab"
         :aria-selected="mode === option.id"
-        class="rounded-md px-2 py-2 text-sm font-medium aria-selected:bg-background aria-selected:shadow-sm"
+        class="chip px-2"
         @click="mode = option.id"
       >
         {{ option.label }}
@@ -83,11 +84,11 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
     <p class="text-sm text-muted-foreground">{{ hint }}</p>
 
     <div class="grid grid-cols-2 gap-3">
-      <label class="cursor-pointer rounded-lg bg-foreground px-4 py-3 text-center font-medium text-background" :class="busy ? 'opacity-50' : ''">
+      <label class="btn-holo cursor-pointer" :aria-disabled="busy">
         Take photo
         <input type="file" accept="image/*" capture="environment" class="sr-only" :disabled="busy" @change="onFile" />
       </label>
-      <label class="cursor-pointer rounded-lg border px-4 py-3 text-center font-medium" :class="busy ? 'opacity-50' : ''">
+      <label class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border bg-secondary/70 px-6 font-semibold" :class="busy ? 'opacity-50' : ''">
         Choose image
         <input type="file" accept="image/*" class="sr-only" :disabled="busy" @change="onFile" />
       </label>
@@ -96,7 +97,7 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
     <p v-if="busy" class="text-sm" role="status">Scanning…</p>
     <p v-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
 
-    <div v-if="photoUrl && (batch || busy)" class="relative overflow-hidden rounded-lg border">
+    <div v-if="photoUrl && (batch || busy)" class="relative overflow-hidden rounded-2xl border">
       <img :src="photoUrl" alt="The scanned photo" class="block w-full" />
       <svg v-if="batch" viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
         <polygon
@@ -104,7 +105,7 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
           :key="card.slot"
           :points="points(card)"
           fill="none"
-          :stroke="card.inferred ? '#f59e0b' : '#22c55e'"
+          :stroke="card.inferred ? '#ffd166' : '#4fd8e8'"
           :stroke-dasharray="card.inferred ? '1.5 1' : undefined"
           stroke-width="0.6"
           vector-effect="non-scaling-stroke"
@@ -115,7 +116,7 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
         <span
           v-for="card in batch.cards"
           :key="card.slot"
-          class="absolute grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-foreground text-sm font-semibold text-background"
+          class="absolute grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[image:var(--holo)] text-sm font-bold text-[oklch(0.18_0.05_285)] shadow-lg"
           :style="{ left: `${card.box[0][0] * 100}%`, top: `${card.box[0][1] * 100}%` }"
         >
           {{ card.slot }}
@@ -123,12 +124,12 @@ onBeforeUnmount(() => photoUrl.value && URL.revokeObjectURL(photoUrl.value));
       </template>
     </div>
 
-    <div v-if="batch" class="rounded-lg border p-3 text-sm" role="status">
+    <div v-if="batch" class="surface p-4 text-sm" role="status">
       <p class="font-medium">
         {{ batch.detected }} card{{ batch.detected === 1 ? "" : "s" }} detected<template v-if="batch.expected">
           of {{ batch.expected }} pockets</template>.
       </p>
-      <p v-if="batch.complete === false" class="text-amber-700 dark:text-amber-400">
+      <p v-if="batch.complete === false" class="text-warn">
         Not every pocket could be located. Empty pockets are normal; if a card is missing below, retake the photo or scan that card on its own.
       </p>
       <p v-if="batch.cards.some((c) => c.inferred)" class="text-muted-foreground">

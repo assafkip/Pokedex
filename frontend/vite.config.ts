@@ -5,11 +5,15 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+// `--mode native` builds the files shipped inside the iOS and Android apps:
+// relative asset paths and no service worker.
+export default defineConfig(({ mode }) => ({
+  base: mode === "native" ? "./" : "/",
   plugins: [
     vue(),
     tailwindcss(),
     VitePWA({
+      disable: mode === "native",
       // New deploys activate on the next launch without a user prompt.
       registerType: "autoUpdate",
       includeAssets: [
@@ -20,17 +24,16 @@ export default defineConfig({
         "apple-touch-icon-152x152.png",
         "apple-touch-icon-167x167.png",
         "apple-touch-icon-180x180.png",
-        "logo.svg",
       ],
       manifest: {
-        name: "Pokémon card scanner",
-        short_name: "Cards",
-        description: "Scan and identify Pokémon cards, then export your collection.",
+        name: "Holofolio — card scanner",
+        short_name: "Holofolio",
+        description: "Scan trading cards, identify the exact printing and manage your collection.",
         // The brand set's own manifest values (docs/brand/guidelines.md §2): a
         // manifest holds one colour, so it carries the light pairing; the dark
         // counterpart (#0A0A0A) lives in index.html's media-scoped theme-color metas.
-        theme_color: "#FFFFFF",
-        background_color: "#FFFFFF",
+        theme_color: "#141127",
+        background_color: "#141127",
         display: "standalone",
         orientation: "portrait",
         icons: [
@@ -103,4 +106,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

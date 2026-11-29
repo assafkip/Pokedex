@@ -1,4 +1,4 @@
-# Pokedex — self-hosted Pokémon card scanner, valuation and collection app
+# Holofolio — card scanner, valuation and collection app (self-hosted server + mobile apps)
 
 **Status: built and unit-tested; not yet run on real card photos.** See "What is and is not verified".
 
@@ -34,6 +34,9 @@ Verified here:
 - The built app was driven in a phone-sized browser against the real catalogue and live TCGdex
   prices: binder scan, variant confirmation, add to collection, totals, sale entry and rejection.
 
+Mobile apps: the Android project builds to a debug APK; the iOS project is generated but unbuilt.
+Neither has run on a device. See [STORE_RELEASE.md](STORE_RELEASE.md).
+
 Not verified:
 
 - **Anything on real photographs.** All scoring used generated images and stand-in reference images
@@ -59,6 +62,7 @@ cd frontend && npm test && npm run build
 | [EVALUATION.md](EVALUATION.md) | Evaluation harness design, dataset and metrics |
 | [DECISIONS.md](DECISIONS.md) | Decision log |
 | [DEPLOY.md](DEPLOY.md) | Install, phone access, backup |
+| [STORE_RELEASE.md](STORE_RELEASE.md) | App Store and Google Play: what is ready, what you must do, costs, IP risks |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Blockers, limits, unverified items, open risks |
 
 ## Evidence labels used throughout

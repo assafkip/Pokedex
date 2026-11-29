@@ -4,7 +4,7 @@ import { onScopeDispose, ref, type Ref } from "vue";
 
 import type { Finish, Variant } from "@/lib/app";
 
-export type View = "scan" | "upload" | "collection" | "card";
+export type View = "scan" | "upload" | "collection" | "card" | "settings";
 
 export interface Route {
   view: View;
@@ -30,6 +30,7 @@ function parse(hash: string): Route {
   }
   if (hash === "#collection") return { view: "collection" };
   if (hash === "#upload") return { view: "upload" };
+  if (hash === "#settings") return { view: "settings" };
   return { view: "scan" };
 }
 

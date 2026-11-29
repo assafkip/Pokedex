@@ -142,7 +142,7 @@ async function save(chosen: CandidateOut | undefined, variant: Variant): Promise
     <!-- A size container: the guide frame is sized from this box (see ScanFrame). -->
     <section
       aria-label="Camera"
-      class="relative min-h-0 flex-1 overflow-hidden bg-muted [container-type:size] md:rounded-2xl"
+      class="relative m-3 min-h-0 flex-1 overflow-hidden rounded-3xl border bg-muted [container-type:size]"
     >
       <!-- The status notch: drops down from under the header while there is
            something to say, and tucks back up when there is not. The live
@@ -219,7 +219,7 @@ async function save(chosen: CandidateOut | undefined, variant: Variant): Promise
     </section>
 
     <div
-      class="flex shrink-0 justify-center px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-0 md:pb-6"
+      class="flex shrink-0 justify-center px-4 pb-3"
     >
       <ShutterButton
         v-if="camera.state.value !== 'unavailable'"

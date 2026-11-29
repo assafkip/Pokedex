@@ -3,11 +3,10 @@
 @import "tw-animate-css";
 
 /*
- * Theme tokens are mtgfmax's (app/assets/css/tailwind.css): neutral greys plus
- * one violet — the `--ring` hue, 297.347 — so the two apps read as siblings.
- * Dark mode follows the OS: the `dark:` variant is Tailwind's default
- * prefers-color-scheme media query and the dark tokens override :root below,
- * so there is no theme switch, no stored preference and no flash.
+ * One dark theme, always: a card vault. Deep indigo-black surfaces so card art
+ * and the camera preview carry the colour, with a holographic foil gradient
+ * (cyan -> violet -> magenta -> gold) reserved for the brand, the primary action
+ * and values. The palette is the app's own; no third-party marks are used.
  */
 
 @theme inline {
@@ -34,6 +33,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
   --color-guide: var(--guide);
   --color-guide-accent: var(--guide-accent);
 
@@ -56,58 +57,37 @@
 }
 
 :root {
-  color-scheme: light;
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.5 0.16 297.347);
-
-  /*
-   * The scan guide is drawn over the live camera feed, whose brightness no
-   * theme controls, so these two stay light in both modes: paper white for
-   * the frame, the brand's dark-mode lavender for the "working" cue.
-   */
+  color-scheme: dark;
+  --radius: 0.9rem;
+  --background: oklch(0.155 0.03 280);
+  --foreground: oklch(0.97 0.01 280);
+  --card: oklch(0.205 0.035 280);
+  --card-foreground: oklch(0.97 0.01 280);
+  --popover: oklch(0.2 0.035 280);
+  --popover-foreground: oklch(0.97 0.01 280);
+  --primary: oklch(0.86 0.1 295);
+  --primary-foreground: oklch(0.2 0.05 285);
+  --secondary: oklch(0.27 0.04 280);
+  --secondary-foreground: oklch(0.97 0.01 280);
+  --muted: oklch(0.25 0.035 280);
+  --muted-foreground: oklch(0.74 0.03 280);
+  --accent: oklch(0.29 0.05 285);
+  --accent-foreground: oklch(0.97 0.01 280);
+  --destructive: oklch(0.72 0.19 22);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.8 0.13 295);
   --guide: oklch(0.985 0 0);
-  --guide-accent: oklch(0.862 0.067 297.347);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.862 0.067 297.347);
-  }
+  --guide-accent: oklch(0.86 0.13 200);
+  --good: oklch(0.8 0.17 160);
+  --warn: oklch(0.85 0.15 85);
+  --holo: linear-gradient(
+    115deg,
+    oklch(0.84 0.13 200) 0%,
+    oklch(0.76 0.16 290) 38%,
+    oklch(0.75 0.19 345) 68%,
+    oklch(0.87 0.14 85) 100%
+  );
 }
 
 @layer base {
@@ -124,6 +104,10 @@
   body {
     @apply min-w-80 overflow-x-clip bg-background font-sans text-foreground antialiased;
     min-height: 100dvh;
+    background-image:
+      radial-gradient(60rem 30rem at 85% -10%, oklch(0.45 0.16 295 / 28%), transparent 60%),
+      radial-gradient(40rem 26rem at -10% 10%, oklch(0.5 0.13 210 / 20%), transparent 60%);
+    background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -144,6 +128,112 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Foil gradient as text: the brand wordmark and headline values. */
+  .holo-text {
+    background: var(--holo);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* The one primary action per screen. */
+  .btn-holo {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-semibold;
+    background: var(--holo);
+    color: oklch(0.18 0.05 285);
+    box-shadow: 0 8px 28px -10px oklch(0.75 0.19 320 / 70%);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-holo:active {
+    transform: scale(0.97);
+  }
+  .btn-holo:disabled,
+  .btn-holo[aria-disabled="true"] {
+    filter: grayscale(0.8) brightness(0.6);
+    box-shadow: none;
+  }
+
+  /* Raised panel. */
+  .surface {
+    @apply rounded-2xl border bg-card/80;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 1px 0 0 oklch(1 0 0 / 6%) inset, 0 18px 40px -28px oklch(0 0 0 / 80%);
+  }
+
+  /* Panel with a foil hairline: the headline panel of a screen. */
+  .surface-holo {
+    @apply relative rounded-2xl bg-card;
+    box-shadow: 0 20px 50px -30px oklch(0.75 0.19 320 / 60%);
+  }
+  .surface-holo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: var(--holo);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Choice chip (finish, edition, filters). */
+  .chip {
+    @apply rounded-full border bg-secondary/60 px-3.5 py-2 text-sm font-medium transition-colors;
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"] {
+    background: var(--holo);
+    color: oklch(0.18 0.05 285);
+    border-color: transparent;
+  }
+
+  .field {
+    @apply h-10 rounded-xl border bg-secondary/50 px-3 text-sm text-foreground;
+  }
+
+  .label-caps {
+    @apply text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground;
+  }
+
+  .link {
+    @apply font-medium text-primary underline decoration-primary/40 underline-offset-4;
+  }
+
+  /* Card art: soft drop shadow and a slow foil sheen. */
+  .card-art {
+    position: relative;
+    box-shadow: 0 10px 24px -12px oklch(0 0 0 / 90%), 0 0 0 1px oklch(1 0 0 / 8%);
+  }
+  .card-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      oklch(1 0 0 / 22%) 48%,
+      oklch(0.85 0.13 200 / 16%) 54%,
+      transparent 66%
+    );
+    background-size: 250% 100%;
+    animation: sheen 6s ease-in-out infinite;
+    pointer-events: none;
+    mix-blend-mode: screen;
+  }
+  @keyframes sheen {
+    0%,
+    55% {
+      background-position: 130% 0;
+    }
+    100% {
+      background-position: -60% 0;
     }
   }
 }

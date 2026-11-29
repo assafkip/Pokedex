@@ -40,3 +40,6 @@ dmypy.json
 
 # Agent scratch space: temp scripts, probes, one-off outputs (never the repo root)
 .agents/scratch/
+
+# Native web bundle (rebuilt by `npm run build:native`)
+frontend/dist-native/

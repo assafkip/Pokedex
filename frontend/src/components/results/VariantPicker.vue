@@ -69,15 +69,14 @@ const needsChoice = computed(
       info.value.may_be_shadowless),
 );
 
-const chip =
-  "rounded-full border px-3 py-1.5 text-sm transition-colors aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background";
+const chip = "chip";
 </script>
 
 <template>
   <p v-if="failed" class="text-sm text-destructive">Could not load this card's variants.</p>
   <div v-else-if="info && needsChoice" class="flex flex-col gap-2">
     <div v-if="info.finish_options.length > 1" class="flex flex-wrap items-center gap-2">
-      <span class="w-full text-xs font-medium text-muted-foreground">
+      <span class="label-caps w-full">
         Finish — confirm by tilting the card under a light
         <template v-if="hints?.finish_suggestion">
           (image suggests {{ finishLabel(hints.finish_suggestion).toLowerCase() }})
@@ -95,7 +94,7 @@ const chip =
       </button>
     </div>
     <div v-if="info.has_first_edition" class="flex flex-wrap items-center gap-2">
-      <span class="w-full text-xs font-medium text-muted-foreground">
+      <span class="label-caps w-full">
         1st Edition stamp?
         <template v-if="hints?.first_edition_suggestion != null">
           (image suggests {{ hints.first_edition_suggestion ? "yes" : "no" }})
@@ -109,7 +108,7 @@ const chip =
       </button>
     </div>
     <div v-if="info.may_be_shadowless" class="flex flex-wrap items-center gap-2">
-      <span class="w-full text-xs font-medium text-muted-foreground">
+      <span class="label-caps w-full">
         Shadowless print?
         <template v-if="hints?.shadowless_suggestion != null">
           (image suggests {{ hints.shadowless_suggestion ? "yes" : "no" }})

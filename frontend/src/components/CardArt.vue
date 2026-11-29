@@ -2,7 +2,7 @@
 import { cn } from "cn";
 import { ref, watch, type HTMLAttributes } from "vue";
 
-import { cardArtUrl, type CandidateOut } from "@/lib/api";
+import { cardArtUrl, cardImageUrl, type CandidateOut } from "@/lib/api";
 
 const props = defineProps<{
   card: Pick<CandidateOut, "card_id" | "image_url">;
@@ -11,14 +11,18 @@ const props = defineProps<{
   class?: HTMLAttributes["class"];
 }>();
 
-// Offline with art that was never cached: keep the muted placeholder, not a broken-image icon.
-const failed = ref(false);
+// Try the image CDN first, then the server's own copy, then a placeholder.
+const stage = ref(0);
 watch(
   () => props.card.card_id,
   () => {
-    failed.value = false;
+    stage.value = 0;
   },
 );
+
+function source(): string {
+  return stage.value === 0 ? cardArtUrl(props.card) : cardImageUrl(props.card.card_id);
+}
 </script>
 
 <template>
@@ -26,19 +30,20 @@ watch(
   <span
     :class="
       cn(
-        'block aspect-[63/88] overflow-hidden rounded-[4.5%/3.2%] bg-muted',
+        'card-art block aspect-[63/88] overflow-hidden rounded-[4.5%/3.2%] bg-muted',
         props.class,
       )
     "
   >
     <img
-      v-if="!failed"
-      :src="cardArtUrl(card)"
+      v-if="stage < 2"
+      :key="stage"
+      :src="source()"
       alt=""
       :loading="lazy ? 'lazy' : undefined"
       decoding="async"
       class="size-full object-cover"
-      @error="failed = true"
+      @error="stage += 1"
     />
   </span>
 </template>

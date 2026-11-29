@@ -1,10 +1,7 @@
 /** Typed client for batch scanning, pricing and the server-side collection. */
 
 import type { CandidateOut, IdentifyResponse } from "@/lib/api";
-
-const API_BASE: string =
-  (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
-const TOKEN_KEY = "pokedex.token";
+import { apiBase, serverToken } from "@/lib/server";
 
 export type Finish = "normal" | "holo" | "reverse_holo";
 
@@ -149,13 +146,7 @@ export class AppError extends Error {
   }
 }
 
-function token(): string {
-  try {
-    return localStorage.getItem(TOKEN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
+const token = serverToken;
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -163,16 +154,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    response = await fetch(`${apiBase()}${path}`, { ...init, headers });
   } catch {
     throw new AppError(0, "Cannot reach the server.");
   }
   if (response.status === 401) {
-    const entered = window.prompt("API token for this server:");
-    if (entered) {
-      localStorage.setItem(TOKEN_KEY, entered.trim());
-      return request<T>(path, init);
-    }
+    window.dispatchEvent(new CustomEvent("app:unauthorized"));
+    throw new AppError(401, "The access token is missing or wrong. Open Settings to fix it.");
   }
   if (!response.ok) {
     let detail: unknown;
@@ -286,7 +274,7 @@ export function refreshPrices(): Promise<{ refreshed: number; failed: number; re
 export async function downloadCsv(): Promise<void> {
   const headers = new Headers();
   if (token()) headers.set("X-API-Token", token());
-  const response = await fetch(`${API_BASE}/collection/export.csv`, { headers });
+  const response = await fetch(`${apiBase()}/collection/export.csv`, { headers });
   if (!response.ok) throw new AppError(response.status, "Export failed.");
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
