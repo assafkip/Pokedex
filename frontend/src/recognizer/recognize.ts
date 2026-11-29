@@ -14,7 +14,7 @@ import type { Quad } from "@/recognizer/geometry";
 import { interpretLines, type OcrObservation } from "@/recognizer/numberText";
 import type { TextReader } from "@/recognizer/ocr";
 import { cropFraction } from "@/recognizer/resample";
-import { halfRowDot, scoreAll, topK, type IndexManifest, type IndexedCard } from "@/recognizer/search";
+import { rowDot, scoreAll, topK, type IndexManifest, type IndexedCard } from "@/recognizer/search";
 
 /** Same limits as `app/recognize/verdict.py`. */
 export const MIN_VISUAL_FOR_EXACT = 0.85;
@@ -119,9 +119,9 @@ export interface Recognition {
 export interface CardIndex {
   manifest: IndexManifest;
   cards: IndexedCard[];
-  full: Float32Array;
-  /** Artwork fingerprints, kept as half floats: only a few rows are ever needed per scan. */
-  art: Uint16Array;
+  /** Fingerprints as signed bytes at `manifest.fingerprint_scale`. */
+  full: Int8Array;
+  art: Int8Array;
 }
 
 /** Normalise a collector number for comparison: upper case, no leading zeros. */
@@ -200,12 +200,12 @@ export class Recognizer {
     // settles it; only a weak one is worth the cost of trying the other way round.
     let card = upright;
     const fullPrint = await this.embedder.embedRgb(card, CARD_WIDTH, CARD_HEIGHT);
-    let scores = scoreAll(full, manifest.dim, fullPrint);
+    let scores = scoreAll(full, manifest.dim, fullPrint, manifest.fingerprint_scale);
     let flippedPrint: Float32Array | null = null;
     if (topK(scores, 1)[0].score < UPRIGHT_IS_CLEAR) {
       const flipped = rotate180(upright);
       flippedPrint = await this.embedder.embedRgb(flipped, CARD_WIDTH, CARD_HEIGHT);
-      const flippedScores = scoreAll(full, manifest.dim, flippedPrint);
+      const flippedScores = scoreAll(full, manifest.dim, flippedPrint, manifest.fingerprint_scale);
       if (topK(flippedScores, 1)[0].score > topK(scores, 1)[0].score) {
         card = flipped;
         scores = flippedScores;
@@ -228,7 +228,7 @@ export class Recognizer {
         const entry = this.index.cards[row];
         return {
           card: entry,
-          visual: WEIGHT_FULL * scores[row] + WEIGHT_ART * halfRowDot(this.index.art, row, manifest.dim, prints.art),
+          visual: WEIGHT_FULL * scores[row] + WEIGHT_ART * rowDot(this.index.art, row, manifest.dim, prints.art, manifest.fingerprint_scale),
           numberAgrees: agrees(entry, ocr),
         };
       })

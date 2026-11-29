@@ -9,6 +9,9 @@ export interface IndexManifest {
   card_size: [number, number];
   artwork_box: [number, number, number, number];
   resample: string;
+  /** How fingerprints are stored; the app reads signed bytes at a fixed scale. */
+  fingerprint_format: string;
+  fingerprint_scale: number;
   mean: [number, number, number];
   std: [number, number, number];
   languages: string[];
@@ -56,37 +59,11 @@ export interface Match {
   score: number;
 }
 
-/** Decode one IEEE half float. */
-export function halfToFloat(h: number): number {
-  const sign = h & 0x8000 ? -1 : 1;
-  const exponent = (h >> 10) & 0x1f;
-  const fraction = h & 0x3ff;
-  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024);
-  if (exponent === 31) return fraction ? NaN : sign * Infinity;
-  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
-}
-
-/** Dot product of one row of a half-float matrix with a vector, decoding only that row. */
-export function halfRowDot(matrix: Uint16Array, row: number, dim: number, vector: Float32Array): number {
+/** Dot product of one row of a byte fingerprint matrix with a vector, in similarity units. */
+export function rowDot(matrix: Int8Array, row: number, dim: number, vector: Float32Array, scale: number): number {
   let sum = 0;
-  for (let k = 0, base = row * dim; k < dim; k++) sum += halfToFloat(matrix[base + k]) * vector[k];
-  return sum;
-}
-
-/** Decode little-endian IEEE half floats. (`Float16Array` is too new for older phones.) */
-export function decodeFloat16(bytes: ArrayBuffer): Float32Array {
-  const half = new Uint16Array(bytes);
-  const out = new Float32Array(half.length);
-  for (let i = 0; i < half.length; i++) {
-    const h = half[i];
-    const sign = h & 0x8000 ? -1 : 1;
-    const exponent = (h >> 10) & 0x1f;
-    const fraction = h & 0x3ff;
-    if (exponent === 0) out[i] = sign * 2 ** -14 * (fraction / 1024);
-    else if (exponent === 31) out[i] = fraction ? NaN : sign * Infinity;
-    else out[i] = sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
-  }
-  return out;
+  for (let k = 0, base = row * dim; k < dim; k++) sum += matrix[base + k] * vector[k];
+  return sum / scale;
 }
 
 /** Turn the compact `cards.json` rows into objects. */
@@ -126,19 +103,19 @@ export function normalise(vector: Float32Array): Float32Array {
 }
 
 /**
- * Cosine similarity of a unit query against every row of a unit-row matrix.
+ * Cosine similarity of a unit query against every row of a byte fingerprint matrix.
  *
  * A plain loop: 24,000 x 384 is about nine million multiply-adds, a few
  * milliseconds, so no approximate index is needed.
  */
-export function scoreAll(matrix: Float32Array, dim: number, query: Float32Array): Float32Array {
+export function scoreAll(matrix: Int8Array, dim: number, query: Float32Array, scale: number): Float32Array {
   const rows = matrix.length / dim;
   const scores = new Float32Array(rows);
   for (let r = 0; r < rows; r++) {
     let s = 0;
     const base = r * dim;
     for (let k = 0; k < dim; k++) s += matrix[base + k] * query[k];
-    scores[r] = s;
+    scores[r] = s / scale;
   }
   return scores;
 }

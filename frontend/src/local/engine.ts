@@ -205,23 +205,23 @@ export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
         return fetchFile(file, () => undefined);
       };
       const text = async (name: string) => JSON.parse(new TextDecoder().decode(await get(name)));
-      const [{ decodeCards, decodeFloat16 }, { Embedder }, { TextReader }, { Recognizer: Engine }] = await Promise.all([
+      const [{ decodeCards }, { Embedder }, { TextReader }, { Recognizer: Engine }] = await Promise.all([
         import("@/recognizer/search"), import("@/recognizer/embedder"), import("@/recognizer/ocr"),
         import("@/recognizer/recognize"),
       ]);
       // The English base, then each enabled language pack appended in the same row order.
       const sources = ["", ...(info.packs ?? []).filter((p) => enabledPacks().includes(p.lang)).map((p) => `packs/${p.lang}/`)];
       const cards = [];
-      const fullParts: Float32Array[] = [];
-      const artParts: Uint16Array[] = [];
+      const fullParts: Int8Array[] = [];
+      const artParts: Int8Array[] = [];
       for (const prefix of sources) {
         cards.push(...decodeCards(await text(`${prefix}cards.json`)));
-        fullParts.push(decodeFloat16(await get(`${prefix}emb_full.f16`)));
-        artParts.push(new Uint16Array(await get(`${prefix}emb_art.f16`)));
+        fullParts.push(new Int8Array(await get(`${prefix}emb_full.i8`)));
+        artParts.push(new Int8Array(await get(`${prefix}emb_art.i8`)));
       }
-      const join = <T extends Float32Array | Uint16Array>(parts: T[], make: (n: number) => T): T => {
+      const join = (parts: Int8Array[]): Int8Array => {
         if (parts.length === 1) return parts[0];
-        const out = make(parts.reduce((n, p) => n + p.length, 0));
+        const out = new Int8Array(parts.reduce((n, p) => n + p.length, 0));
         let offset = 0;
         for (const part of parts) {
           out.set(part, offset);
@@ -231,8 +231,8 @@ export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
       };
       const index = {
         manifest: info, cards,
-        full: join(fullParts, (n) => new Float32Array(n)),
-        art: join(artParts, (n) => new Uint16Array(n)),
+        full: join(fullParts),
+        art: join(artParts),
       };
       const embedder = await Embedder.load(await get("model.onnx"), info, ortPath());
       const reader = await TextReader.load(await get("ocr_det.onnx"), await get("ocr_rec.onnx"), await text("ocr_keys.json"));

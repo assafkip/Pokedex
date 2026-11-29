@@ -60,12 +60,15 @@ def test_export_writes_rows_in_index_order(tmp_path: Path):
     assert manifest["rows"] == 2 and manifest["dim"] == 3
     assert manifest["embedder_id"] == "onnx:test" and manifest["resample"] == "pil-bicubic"
     listed = {f["name"]: f for f in manifest["files"]}
-    assert {"cards.json", "emb_full.f16", "emb_art.f16"} <= set(listed)
-    assert listed["emb_full.f16"]["bytes"] == 12 and len(listed["emb_full.f16"]["sha256"]) == 64
+    assert {"cards.json", "emb_full.i8", "emb_art.i8"} <= set(listed)
+    assert listed["emb_full.i8"]["bytes"] == 6 and len(listed["emb_full.i8"]["sha256"]) == 64
+    assert manifest["fingerprint_format"] == "int8"
     assert json.loads((out / "manifest.json").read_text())["files"] == manifest["files"]
-    decoded = np.fromfile(out / "emb_full.f16", dtype="<f2").reshape(2, 3)
-    assert np.allclose(decoded, full)
-    assert (out / "emb_art.f16").stat().st_size == 2 * 3 * 2
+    decoded = np.fromfile(out / "emb_full.i8", dtype=np.int8).reshape(2, 3)
+    # Values are clipped at 0.3 and stored at a fixed scale.
+    expected = np.clip(full, -0.3, 0.3)
+    assert np.allclose(decoded / manifest["fingerprint_scale"], expected, atol=0.002)
+    assert (out / "emb_art.i8").stat().st_size == 2 * 3
     cards = json.loads((out / "cards.json").read_text())
     assert cards["fields"] == CARD_FIELDS
     assert [row[0] for row in cards["rows"]] == ["s1-2", "s1-1"]

@@ -30,6 +30,9 @@ export class Embedder {
     manifest: IndexManifest,
     wasmPath?: string,
   ): Promise<Embedder> {
+    if (manifest.fingerprint_format !== "int8") {
+      throw new Error("This card data is in an older format. Update the card data.");
+    }
     if (manifest.resample !== "pil-bicubic") {
       throw new Error(`index built with unsupported resampling: ${manifest.resample}`);
     }

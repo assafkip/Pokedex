@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cropFraction, resizeBicubic } from "@/recognizer/resample";
 import cases from "@/recognizer/resample.fixture.json";
-import { decodeCards, decodeFloat16, normalise, scoreAll, topK } from "@/recognizer/search";
+import { decodeCards, normalise, rowDot, scoreAll, topK } from "@/recognizer/search";
 
 describe("resizeBicubic", () => {
   it("matches Pillow's resize pixel for pixel (within rounding)", () => {
@@ -25,22 +25,15 @@ describe("resizeBicubic", () => {
 });
 
 describe("index search", () => {
-  it("decodes half floats", () => {
-    const bytes = new Uint16Array([0x3c00, 0xc000, 0x0000, 0x3555, 0x7c00]).buffer;
-    const out = decodeFloat16(bytes);
-    expect(out[0]).toBe(1);
-    expect(out[1]).toBe(-2);
-    expect(out[2]).toBe(0);
-    expect(out[3]).toBeCloseTo(1 / 3, 3);
-    expect(out[4]).toBe(Infinity);
-  });
-
   it("ranks rows by cosine similarity and honours a filter", () => {
-    const matrix = Float32Array.from([1, 0, 0, 1, 0.6, 0.8]);
-    const scores = scoreAll(matrix, 2, normalise(Float32Array.from([3, 4])));
+    // Rows (1,0), (0,1), (0.6,0.8) stored as signed bytes at scale 100.
+    const matrix = Int8Array.from([100, 0, 0, 100, 60, 80]);
+    const query = normalise(Float32Array.from([3, 4]));
+    const scores = scoreAll(matrix, 2, query, 100);
     expect(topK(scores, 2).map((m) => m.row)).toEqual([2, 1]);
     expect(topK(scores, 5, (row) => row !== 2).map((m) => m.row)).toEqual([1, 0]);
     expect(topK(scores, 1)[0].score).toBeCloseTo(1, 5);
+    expect(rowDot(matrix, 2, 2, query, 100)).toBeCloseTo(scores[2], 6);
   });
 
   it("decodes compact card rows", () => {

@@ -23,6 +23,7 @@ import httpx
 import numpy as np
 
 from app.core import config
+from app.reference.mobile_export import quantize
 from app.signals.embedding import load_embedder
 from app.vision.imaging import load_image
 from app.vision.rectify import center_crop_to_card
@@ -131,8 +132,10 @@ def build(data_dir: Path, languages: list[str] | None) -> list[dict]:
             ),
             encoding="utf-8",
         )
-        full.astype("<f2").tofile(out / "emb_full.f16")
-        art.astype("<f2").tofile(out / "emb_art.f16")
+        quantize(full).tofile(out / "emb_full.i8")
+        quantize(art).tofile(out / "emb_art.i8")
+        for stale in ("emb_full.f16", "emb_art.f16"):
+            (out / stale).unlink(missing_ok=True)
         packs[language] = {
             "lang": language,
             "name": NAMES.get(language, language),
@@ -144,7 +147,7 @@ def build(data_dir: Path, languages: list[str] | None) -> list[dict]:
                     "bytes": (out / name).stat().st_size,
                     "sha256": _sha256(out / name),
                 }
-                for name in ("cards.json", "emb_full.f16", "emb_art.f16")
+                for name in ("cards.json", "emb_full.i8", "emb_art.i8")
             ],
         }
         print(
