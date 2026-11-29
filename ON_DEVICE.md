@@ -1,7 +1,7 @@
 # Running without any server: on-device recognition
 
-Status: **feasibility proven for the hardest part; not built.** The shipped apps still need the
-Python server.
+Status: **the matcher is built and verified; detection, number reading and storage are not.** The
+shipped apps still need the Python server.
 
 ## Why a dataset alone is not enough
 
@@ -43,6 +43,27 @@ only. Similarity scores differ from the server's (for example 0.55 against 0.77 
 because the browser resizes images differently, so the fingerprint file must be built with the same
 resizing the app uses, and the 0.85 "exact" threshold re-checked.
 
+## Built so far (2026-11-29)
+
+- `python main.py export-mobile` writes the phone-format index: `cards.json`, `emb_full.f16`,
+  `emb_art.f16` and a manifest. For the full English catalogue (23,732 cards) that is 3.1 MB of card
+  details and 18.2 MB per fingerprint file.
+- `frontend/src/recognizer/`: a Pillow-matching resize, the encoder wrapper (ONNX Runtime Web) and
+  the index search, with unit tests.
+
+Checked in a browser engine on the 162 real listing photos (cards straightened by the server):
+
+| Check | Result |
+| --- | --- |
+| Fingerprint similarity to the server's, full card and artwork | 1.00000 minimum and median |
+| Same top match as the server | 162 of 162 |
+| Correct card ranked first on the picture alone | 135 of 162 (83%) |
+| Time for both fingerprints | p50 0.9 s, p95 1.3 s (one thread, shared cloud CPU) |
+| Search over 23,732 cards | 22 ms |
+
+The server's full pipeline scores 149 of 162 on the same photos, so number reading and the other
+signals account for the remaining 14 cards. Nothing here has run on a phone.
+
 ## What still has to be built
 
 1. Card detection and straightening in the app (port of `app/vision`).
@@ -51,7 +72,7 @@ resizing the app uses, and the 0.85 "exact" threshold re-checked.
 3. The matching and verdict rules in TypeScript (port of fusion and `verdict.py`).
 4. Collection, sales and price cache in on-device storage, with backup export/import.
 5. Pricing fetched from TCGdex by the app; the comparable-sale rules ported.
-6. A fingerprint export command and a published download location.
+6. ~~A fingerprint export command~~ (done) and a published download location.
 7. The evaluation harness pointed at the on-device code, and tests on real phones.
 
 Risks: app download size (model plus fingerprints, roughly 40–110 MB depending on quantization);

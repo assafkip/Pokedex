@@ -148,6 +148,15 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_mobile(args: argparse.Namespace) -> int:
+    """Handle ``export-mobile``: write the index files the phone app downloads."""
+    from app.reference.mobile_export import export_mobile_index
+
+    manifest = export_mobile_index(_resolve_data_dir(args), args.out)
+    _emit(f"exported {manifest['rows']} cards ({manifest['dim']} dims) to {args.out}")
+    return 0
+
+
 def cmd_bench(args: argparse.Namespace) -> int:
     """Handle ``bench``: measure recognition latency and throughput."""
     from app.recognize.bench import run_bench
@@ -226,6 +235,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_eval.add_argument("--out", default=None, help="also write the JSON report to this path")
     p_eval.set_defaults(func=cmd_eval)
+
+    p_export = sub.add_parser("export-mobile", help="write the on-device index files")
+    p_export.add_argument("--out", default="data/mobile", help="output directory")
+    p_export.set_defaults(func=cmd_export_mobile)
 
     p_bench = sub.add_parser("bench", help="measure recognition latency and throughput")
     p_bench.add_argument("image", help="image recognized on every request")
