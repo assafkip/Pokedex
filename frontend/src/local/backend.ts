@@ -20,6 +20,8 @@ const CACHE_MAX_AGE_MS = 24 * 3600 * 1000;
 const STALE_AFTER_MS = 7 * 24 * 3600 * 1000;
 const REFRESH_BATCH = 10;
 
+const LANGUAGES: Record<string, string> = { ja: "Japanese", "zh-tw": "Traditional Chinese", "zh-cn": "Simplified Chinese" };
+
 let catalogue: IndexedCard[] = [];
 let byId = new Map<string, IndexedCard>();
 
@@ -53,7 +55,8 @@ function checkVariant(c: IndexedCard, v: Variant): void {
 
 function describe(c: IndexedCard): CardVariants {
   return {
-    card_id: c.id, name: c.name, set: { id: c.set_id, name: c.set_name, code: null },
+    card_id: c.id, name: c.name,
+    set: { id: c.set_id, name: LANGUAGES[c.lang] ? `${c.set_name} · ${LANGUAGES[c.lang]}` : c.set_name, code: null },
     number: c.total ? `${c.number}/${c.total}` : c.number, rarity: c.rarity, image_url: c.image,
     release_year: c.year, language: c.lang, finish_options: finishOptions(c),
     has_first_edition: c.first_edition, may_be_shadowless: c.set_id === "base1",
@@ -87,7 +90,9 @@ interface CachedPrice extends AggregateResult {
 
 async function fetchAggregate(c: IndexedCard, v: Variant, now: string): Promise<AggregateResult | { error: string }> {
   try {
-    const response = await fetch(`${TCGDEX}/${c.lang}/cards/${encodeURIComponent(c.id)}`);
+    // Non-English ids carry their language as a prefix ("ja:SV1S-001"); TCGdex wants the bare id.
+    const remoteId = c.id.includes(":") ? c.id.slice(c.id.indexOf(":") + 1) : c.id;
+    const response = await fetch(`${TCGDEX}/${c.lang}/cards/${encodeURIComponent(remoteId)}`);
     if (!response.ok) return { error: "Pricing provider unavailable." };
     return parseCardPricing(await response.json(), v, now);
   } catch {

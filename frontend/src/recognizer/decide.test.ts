@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/recognizer/detect", () => ({ CARD_HEIGHT: 880, CARD_WIDTH: 630 }));
 
-import { decide, numberKey, type Candidate } from "@/recognizer/recognize";
+import { decide, numberKey, resolveLanguage, scriptOfText, type Candidate } from "@/recognizer/recognize";
 import type { IndexedCard } from "@/recognizer/search";
 
 const card = (id: string, name: string, number: string): IndexedCard => ({
@@ -52,5 +52,46 @@ describe("decide", () => {
   it("normalises collector numbers", () => {
     expect(numberKey("025")).toBe("25");
     expect(numberKey(" tg01 ")).toBe("TG01");
+  });
+});
+
+describe("language of look-alike prints", () => {
+  const inLang = (id: string, lang: string, visual: number): Candidate => ({ ...c(id, "Pikachu", "1", visual, true), card: { ...card(id, "Pikachu", "1"), lang } });
+
+  it("recognises writing systems", () => {
+    expect(scriptOfText("ピカチュウ HP60")).toBe("ja");
+    expect(scriptOfText("皮卡丘")).toBe("zh");
+    expect(scriptOfText("Pikachu")).toBe("latin");
+    expect(scriptOfText("60")).toBeNull();
+  });
+
+  it("leaves a match alone when nothing in another language is close", () => {
+    expect(resolveLanguage(inLang("en-1", "en", 0.97), [], null)).toMatchObject({ status: null, reason: null });
+  });
+
+  it("asks instead of guessing when the language cannot be read", () => {
+    expect(resolveLanguage(inLang("ja-1", "ja", 0.97), [inLang("en-1", "en", 0.95)], null).status).toBe("ambiguous");
+  });
+
+  it("keeps the match when the text confirms its language", () => {
+    const out = resolveLanguage(inLang("ja-1", "ja", 0.97), [inLang("en-1", "en", 0.95)], "ja");
+    expect(out).toMatchObject({ status: null });
+    expect(out.match.card.id).toBe("ja-1");
+  });
+
+  it("switches to the print whose language was read, and asks for confirmation", () => {
+    const out = resolveLanguage(inLang("zh-1", "zh-cn", 0.97), [inLang("ja-1", "ja", 0.95)], "ja");
+    expect(out.match.card.id).toBe("ja-1");
+    expect(out.status).toBe("needs_confirmation");
+  });
+
+  it("cannot separate Simplified from Traditional Chinese, so it asks", () => {
+    const out = resolveLanguage(inLang("cn-1", "zh-cn", 0.97), [inLang("tw-1", "zh-tw", 0.96), inLang("ja-1", "ja", 0.93)], "zh");
+    expect(out.status).toBe("ambiguous");
+    expect(out.reason).toContain("Simplified and Traditional");
+  });
+
+  it("needs confirmation when the text matches no close print", () => {
+    expect(resolveLanguage(inLang("en-1", "en", 0.97), [inLang("ja-1", "ja", 0.95)], "zh").status).toBe("needs_confirmation");
   });
 });

@@ -172,9 +172,14 @@ export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
   return loading;
 }
 
+const LANGUAGE_NAMES: Record<string, string> = { ja: "Japanese", "zh-tw": "Traditional Chinese", "zh-cn": "Simplified Chinese" };
+
 function candidate(c: Candidate): CandidateOut {
+  // Non-English prints say so wherever the set name is shown.
+  const language = LANGUAGE_NAMES[c.card.lang];
+  const setName = language ? `${c.card.set_name} · ${language}` : c.card.set_name;
   return {
-    card_id: c.card.id, name: c.card.name, set: { id: c.card.set_id, name: c.card.set_name, code: null },
+    card_id: c.card.id, name: c.card.name, set: { id: c.card.set_id, name: setName, code: null },
     number: c.card.total ? `${c.card.number}/${c.card.total}` : c.card.number, rarity: c.card.rarity,
     image_url: c.card.image, confidence: Math.round(c.visual * 1000) / 1000, signals: { visual: c.visual },
   };

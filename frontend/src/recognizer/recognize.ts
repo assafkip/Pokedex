@@ -27,6 +27,66 @@ const WEIGHT_FULL = 0.4 / 0.7;
 const WEIGHT_ART = 0.3 / 0.7;
 const POOL = 60;
 const BOTTOM_STRIP: readonly [number, number, number, number] = [0.0, 0.9, 1.0, 1.0];
+const TITLE_BAND: readonly [number, number, number, number] = [0.04, 0.025, 0.74, 0.125];
+/**
+ * A print in another language this close on the picture is a rival. Measured:
+ * the picture alone files 5-10% of Japanese and Chinese cards under the wrong
+ * language, and many cards have a near-identical twin in another language.
+ */
+export const LANGUAGE_MARGIN = 0.08;
+
+export type Script = "latin" | "ja" | "zh";
+
+/** The writing-system family a card language is printed in. */
+export function scriptOfLanguage(lang: string): Script {
+  if (lang === "ja") return "ja";
+  return lang.startsWith("zh") ? "zh" : "latin";
+}
+
+/** Which writing system a piece of card text is in, or null when it cannot be told. */
+export function scriptOfText(text: string): Script | null {
+  if (/[\u3040-\u30ff]/.test(text)) return "ja"; // kana appears only in Japanese
+  if (/[\u4e00-\u9fff]/.test(text)) return "zh";
+  return (text.match(/[A-Za-z]/g) ?? []).length >= 3 ? "latin" : null;
+}
+
+/**
+ * Settle the language of a match that has look-alike prints in other languages.
+ * Never guesses: when the text cannot separate the rivals the answer is "ambiguous".
+ *
+ * @param pick The chosen candidate.
+ * @param rivals Other-language candidates within `LANGUAGE_MARGIN` of it.
+ * @param seen The writing system read from the card's title, if any.
+ */
+export function resolveLanguage(
+  pick: Candidate,
+  rivals: Candidate[],
+  seen: Script | null,
+): { match: Candidate; status: IdentityStatus | null; reason: string | null } {
+  if (!rivals.length) return { match: pick, status: null, reason: null };
+  if (seen === null) {
+    return { match: pick, status: "ambiguous", reason: "This card exists in several languages and its language could not be read." };
+  }
+  let match = pick;
+  let demoted = false;
+  if (scriptOfLanguage(pick.card.lang) !== seen) {
+    const better = rivals.find((r) => scriptOfLanguage(r.card.lang) === seen);
+    if (!better) {
+      return { match: pick, status: "needs_confirmation", reason: "The text on the card is not in the language of the closest match." };
+    }
+    match = better;
+    demoted = true;
+  }
+  const sameScript = [pick, ...rivals].filter(
+    (c) => c !== match && c.card.lang !== match.card.lang && scriptOfLanguage(c.card.lang) === seen,
+  );
+  if (sameScript.length) {
+    return { match, status: "ambiguous", reason: "Simplified and Traditional Chinese prints of this card look alike. Choose the one you have." };
+  }
+  return demoted
+    ? { match, status: "needs_confirmation", reason: "The picture matched another language's print; the card's text decided the language." }
+    : { match, status: null, reason: null };
+}
 
 export type IdentityStatus = "exact" | "needs_confirmation" | "ambiguous" | "not_identified";
 
@@ -162,7 +222,26 @@ export class Recognizer {
         };
       })
       .sort((a, b) => b.visual - a.visual);
-    return { ...decide(ranked, ocr), ocr };
+    const decided = decide(ranked, ocr);
+    if (!decided.match || decided.status === "not_identified") return { ...decided, ocr };
+    const pick = decided.match;
+    const rivals = ranked.filter((c) => c.card.lang !== pick.card.lang && c.visual >= pick.visual - LANGUAGE_MARGIN);
+    if (!rivals.length) return { ...decided, ocr };
+    // Look-alike prints in other languages: read the title to see which writing system this card uses.
+    let seen: Script | null = null;
+    if (this.reader) {
+      const title = cropFraction(card, CARD_WIDTH, CARD_HEIGHT, TITLE_BAND);
+      seen = scriptOfText((await this.reader.read(title.data, title.width, title.height)).map((l) => l.text).join(" "));
+    }
+    const language = resolveLanguage(pick, rivals, seen);
+    const others = [pick, ...decided.alternates, ...rivals].filter((c, i, all) => c !== language.match && all.indexOf(c) === i);
+    return {
+      status: language.status ?? decided.status,
+      match: language.match,
+      alternates: [...rivals.filter((r) => r !== language.match), ...others.filter((c) => !rivals.includes(c))].slice(0, 6),
+      reasons: language.reason ? [language.reason, ...decided.reasons] : decided.reasons,
+      ocr,
+    };
   }
 
   private dot(matrix: Float32Array, row: number, vector: Float32Array): number {
