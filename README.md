@@ -57,7 +57,7 @@ cd frontend && npm test && npm run build
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Recommended architecture and module boundaries |
 | [PRD.md](PRD.md) | Requirements and phased implementation plan with exit criteria |
 | [EVALUATION.md](EVALUATION.md) | Evaluation harness design, dataset and metrics |
-| [DECISIONS.md](DECISIONS.md) | Decision log (proposed, pending approval) |
+| [DECISIONS.md](DECISIONS.md) | Decision log |
 | [DEPLOY.md](DEPLOY.md) | Install, phone access, backup |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Blockers, limits, unverified items, open risks |
 
