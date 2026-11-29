@@ -1,6 +1,7 @@
 # Running without any server: on-device recognition
 
-Status: **the matcher is built and verified; detection, number reading and storage are not.** The
+Status: **detection, straightening and matching are built and verified against the server; number
+reading, the verdict rules, storage and the app wiring are not.** The
 shipped apps still need the Python server.
 
 ## Why a dataset alone is not enough
@@ -61,12 +62,27 @@ Checked in a browser engine on the 162 real listing photos (cards straightened b
 | Time for both fingerprints | p50 0.9 s, p95 1.3 s (one thread, shared cloud CPU) |
 | Search over 23,732 cards | 22 ms |
 
-The server's full pipeline scores 149 of 162 on the same photos, so number reading and the other
-signals account for the remaining 14 cards. Nothing here has run on a phone.
+Then the whole chain from the **raw** photo (detect, straighten, fingerprint, search), also in the
+browser engine, against the server on the same 162 photos:
+
+| Check | Result |
+| --- | --- |
+| Card outline found | 75 photos on the phone code, the same 75 on the server (in the other 87 the card fills the frame and both fall back to a centre crop) |
+| Corner position against the server | median 0%, 95th percentile 1.2% of the image diagonal; none over 2% |
+| Correct card ranked first, picture alone | 135 of 162, identical to the server's picture-only result; 138 when upside-down is also tried |
+| Detection time | about 0.1 s |
+| Whole chain per photo | about 1.1 s (one thread, shared cloud CPU) |
+
+The server's full pipeline scores 149 of 162 on the same photos. The gap of 11–14 cards is what
+number reading and the other signals add, and those are not ported yet. Nothing here has run on a
+phone. The server's sub-pixel corner refit is also not ported.
+
+Added for this: `frontend/src/recognizer/geometry.ts` and `detect.ts` (OpenCV.js, Apache-2.0,
+13 MB).
 
 ## What still has to be built
 
-1. Card detection and straightening in the app (port of `app/vision`).
+1. ~~Card detection and straightening~~ (done for one card; multi-card and binder not ported).
 2. Number and name reading on the device (ONNX OCR models, or the phone's built-in text
    recognition).
 3. The matching and verdict rules in TypeScript (port of fusion and `verdict.py`).
