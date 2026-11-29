@@ -27,7 +27,13 @@ const WEIGHT_FULL = 0.4 / 0.7;
 const WEIGHT_ART = 0.3 / 0.7;
 const POOL = 60;
 const BOTTOM_STRIP: readonly [number, number, number, number] = [0.0, 0.9, 1.0, 1.0];
-const TITLE_BAND: readonly [number, number, number, number] = [0.04, 0.025, 0.74, 0.125];
+/**
+ * Where the language is read from: the attack and rules text. It holds far more
+ * text than the title, so it still works when the card was not outlined exactly.
+ * (Measured: reading only the title left 29 of 162 real English photos filed
+ * under another language's print.)
+ */
+const TEXT_BODY: readonly [number, number, number, number] = [0.04, 0.5, 0.96, 0.9];
 /**
  * A print in another language this close on the picture is a rival. Measured:
  * the picture alone files 5-10% of Japanese and Chinese cards under the wrong
@@ -43,11 +49,15 @@ export function scriptOfLanguage(lang: string): Script {
   return lang.startsWith("zh") ? "zh" : "latin";
 }
 
-/** Which writing system a piece of card text is in, or null when it cannot be told. */
+/** Which writing system a piece of card text is in, or null when there is too little to tell. */
 export function scriptOfText(text: string): Script | null {
-  if (/[\u3040-\u30ff]/.test(text)) return "ja"; // kana appears only in Japanese
-  if (/[\u4e00-\u9fff]/.test(text)) return "zh";
-  return (text.match(/[A-Za-z]/g) ?? []).length >= 3 ? "latin" : null;
+  const kana = (text.match(/[\u3040-\u30ff]/g) ?? []).length; // kana appears only in Japanese
+  const han = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (kana >= 2) return "ja";
+  if (han >= 3 && han * 4 > latin) return "zh";
+  if (latin >= 3 && latin > (kana + han) * 4) return "latin";
+  return null;
 }
 
 /**
@@ -56,7 +66,7 @@ export function scriptOfText(text: string): Script | null {
  *
  * @param pick The chosen candidate.
  * @param rivals Other-language candidates within `LANGUAGE_MARGIN` of it.
- * @param seen The writing system read from the card's title, if any.
+ * @param seen The writing system read from the card's text, if any.
  */
 export function resolveLanguage(
   pick: Candidate,
@@ -227,11 +237,11 @@ export class Recognizer {
     const pick = decided.match;
     const rivals = ranked.filter((c) => c.card.lang !== pick.card.lang && c.visual >= pick.visual - LANGUAGE_MARGIN);
     if (!rivals.length) return { ...decided, ocr };
-    // Look-alike prints in other languages: read the title to see which writing system this card uses.
+    // Look-alike prints in other languages: read the card's text to see which writing system it uses.
     let seen: Script | null = null;
     if (this.reader) {
-      const title = cropFraction(card, CARD_WIDTH, CARD_HEIGHT, TITLE_BAND);
-      seen = scriptOfText((await this.reader.read(title.data, title.width, title.height)).map((l) => l.text).join(" "));
+      const body = cropFraction(card, CARD_WIDTH, CARD_HEIGHT, TEXT_BODY);
+      seen = scriptOfText((await this.reader.read(body.data, body.width, body.height)).map((l) => l.text).join(" "));
     }
     const language = resolveLanguage(pick, rivals, seen);
     const others = [pick, ...decided.alternates, ...rivals].filter((c, i, all) => c !== language.match && all.indexOf(c) === i);

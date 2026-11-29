@@ -63,6 +63,8 @@ describe("language of look-alike prints", () => {
     expect(scriptOfText("皮卡丘")).toBe("zh");
     expect(scriptOfText("Pikachu")).toBe("latin");
     expect(scriptOfText("60")).toBeNull();
+    expect(scriptOfText("Thunderbolt 120 Discard all Energy 皮")).toBe("latin");
+    expect(scriptOfText("このポケモンは illus. 5ban Graphics")).toBe("ja");
   });
 
   it("leaves a match alone when nothing in another language is close", () => {
