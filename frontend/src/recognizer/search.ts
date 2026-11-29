@@ -14,7 +14,24 @@ export interface IndexManifest {
   languages: string[];
   built_at: string;
   /** Every data file with its size and hash, so only changed files are downloaded. */
-  files: { name: string; bytes: number; sha256: string }[];
+  files: DataFile[];
+  /** Optional language packs published beside the base data. */
+  packs?: LanguagePack[];
+}
+
+export interface DataFile {
+  name: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface LanguagePack {
+  lang: string;
+  name: string;
+  rows: number;
+  /** How many of its cards have a picture to show. */
+  with_picture: number;
+  files: DataFile[];
 }
 
 export interface IndexedCard {
@@ -37,6 +54,23 @@ export interface IndexedCard {
 export interface Match {
   row: number;
   score: number;
+}
+
+/** Decode one IEEE half float. */
+export function halfToFloat(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1;
+  const exponent = (h >> 10) & 0x1f;
+  const fraction = h & 0x3ff;
+  if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024);
+  if (exponent === 31) return fraction ? NaN : sign * Infinity;
+  return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
+}
+
+/** Dot product of one row of a half-float matrix with a vector, decoding only that row. */
+export function halfRowDot(matrix: Uint16Array, row: number, dim: number, vector: Float32Array): number {
+  let sum = 0;
+  for (let k = 0, base = row * dim; k < dim; k++) sum += halfToFloat(matrix[base + k]) * vector[k];
+  return sum;
 }
 
 /** Decode little-endian IEEE half floats. (`Float16Array` is too new for older phones.) */

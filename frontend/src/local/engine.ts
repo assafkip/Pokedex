@@ -4,7 +4,7 @@ import type { CandidateOut } from "@/lib/api";
 import type { BatchCard, BatchResponse, Identified, Identity } from "@/lib/app";
 import { setCatalogue } from "@/local/backend";
 import type { Candidate, Recognition, Recognizer } from "@/recognizer/recognize";
-import type { IndexManifest } from "@/recognizer/search";
+import type { DataFile, IndexManifest, LanguagePack } from "@/recognizer/search";
 
 /** Where the card data is downloaded from. Override at build time with VITE_DATA_URL. */
 export const DATA_URL: string = ((import.meta.env.VITE_DATA_URL as string | undefined) ?? "./data/").replace(/\/?$/, "/");
@@ -12,6 +12,7 @@ export const DATA_URL: string = ((import.meta.env.VITE_DATA_URL as string | unde
 const ortPath = () => new URL("ort/", document.baseURI).href;
 const CACHE = "card-data-v2";
 const MANIFEST_KEY = "app.dataManifest";
+const PACKS_KEY = "app.languagePacks";
 
 export interface Progress {
   /** File being fetched. */
@@ -38,6 +39,22 @@ export const dataBundled = !/^https?:\/\//.test(DATA_URL);
 export const engineReady = () => engine !== null;
 export const dataInfo = () => manifest;
 
+/** Languages the person switched on, beyond the English base. */
+export function enabledPacks(): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PACKS_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((v) => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Every file the device should hold: the base data plus the enabled packs. */
+function wantedFiles(info: IndexManifest, packs: string[] = enabledPacks()): DataFile[] {
+  const extra = (info.packs ?? []).filter((p) => packs.includes(p.lang)).flatMap((p) => p.files);
+  return [...info.files, ...extra];
+}
+
 /** A file's address, versioned by its hash so a changed file is a different cache entry. */
 const keyOf = (file: { name: string; sha256: string }) => `${DATA_URL}${file.name}?v=${file.sha256.slice(0, 16)}`;
 
@@ -56,10 +73,11 @@ async function remoteManifest(): Promise<IndexManifest> {
   return (await response.json()) as IndexManifest;
 }
 
-async function missing(info: IndexManifest): Promise<IndexManifest["files"]> {
+async function missing(info: IndexManifest, packs?: string[]): Promise<DataFile[]> {
+  if (dataBundled) return [];
   const cache = await caches.open(CACHE).catch(() => null);
   const absent = [];
-  for (const file of info.files) if (!(await cache?.match(keyOf(file)))) absent.push(file);
+  for (const file of wantedFiles(info, packs)) if (!(await cache?.match(keyOf(file)))) absent.push(file);
   return absent;
 }
 
@@ -72,6 +90,35 @@ export async function dataDownloaded(): Promise<boolean> {
 /** What a first download would fetch, for the size shown before asking. */
 export async function downloadSize(): Promise<number> {
   return (await remoteManifest()).files.reduce((sum, f) => sum + f.bytes, 0);
+}
+
+export interface PackChoice extends LanguagePack {
+  enabled: boolean;
+  /** Bytes a first download of this pack fetches. */
+  bytes: number;
+}
+
+/** The language packs on offer, with which are switched on. */
+export function languagePacks(): PackChoice[] {
+  const on = enabledPacks();
+  return (manifest?.packs ?? []).map((p) => ({
+    ...p, enabled: on.includes(p.lang), bytes: p.files.reduce((sum, f) => sum + f.bytes, 0),
+  }));
+}
+
+/**
+ * Switch a language pack on (downloading it) or off (removing it from the device).
+ * The page must be reloaded afterwards so the recogniser starts with the new set.
+ */
+export async function setLanguagePack(lang: string, on: boolean, onProgress?: (p: Progress) => void): Promise<void> {
+  const info = manifest ?? storedManifest() ?? (await remoteManifest());
+  const next = enabledPacks().filter((l) => l !== lang);
+  if (on) next.push(lang);
+  if (dataBundled) {
+    localStorage.setItem(PACKS_KEY, JSON.stringify(next));
+    return;
+  }
+  await downloadData(info, onProgress, next);
 }
 
 /**
@@ -91,7 +138,7 @@ export async function checkForUpdate(): Promise<DataUpdate | null> {
   }
 }
 
-async function fetchFile(file: IndexManifest["files"][number], onBytes: (n: number) => void): Promise<ArrayBuffer> {
+async function fetchFile(file: DataFile, onBytes: (n: number) => void): Promise<ArrayBuffer> {
   const key = keyOf(file);
   // Data shipped inside the app is read in place; copying it into the cache would store it twice.
   const cache = dataBundled ? null : await caches.open(CACHE).catch(() => null);
@@ -116,8 +163,12 @@ async function fetchFile(file: IndexManifest["files"][number], onBytes: (n: numb
 }
 
 /** Download the files of a manifest that are not on the device yet, then make it current. */
-export async function downloadData(info: IndexManifest, onProgress?: (p: Progress) => void): Promise<void> {
-  const todo = await missing(info);
+export async function downloadData(
+  info: IndexManifest,
+  onProgress?: (p: Progress) => void,
+  packs: string[] = enabledPacks(),
+): Promise<void> {
+  const todo = await missing(info, packs);
   const total = todo.reduce((sum, f) => sum + f.bytes, 0);
   let loaded = 0;
   for (const file of todo) {
@@ -127,9 +178,10 @@ export async function downloadData(info: IndexManifest, onProgress?: (p: Progres
     });
   }
   localStorage.setItem(MANIFEST_KEY, JSON.stringify(info));
-  // Drop files that belong to older data.
+  localStorage.setItem(PACKS_KEY, JSON.stringify(packs));
+  // Drop files that belong to older data or to packs that were switched off.
   const cache = await caches.open(CACHE).catch(() => null);
-  const keep = new Set(info.files.map((f) => new URL(keyOf(f), document.baseURI).href));
+  const keep = new Set(wantedFiles(info, packs).map((f) => new URL(keyOf(f), document.baseURI).href));
   for (const request of (await cache?.keys()) ?? []) if (!keep.has(request.url)) await cache?.delete(request);
 }
 
@@ -146,7 +198,7 @@ export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
         await downloadData(info, onProgress);
       }
       if (!info) throw new Error("The card data could not be loaded.");
-      const byName = new Map(info.files.map((f) => [f.name, f]));
+      const byName = new Map(wantedFiles(info).map((f) => [f.name, f]));
       const get = async (name: string) => {
         const file = byName.get(name);
         if (!file) throw new Error(`The card data is missing ${name}.`);
@@ -157,8 +209,31 @@ export function loadEngine(onProgress?: (p: Progress) => void): Promise<void> {
         import("@/recognizer/search"), import("@/recognizer/embedder"), import("@/recognizer/ocr"),
         import("@/recognizer/recognize"),
       ]);
-      const cards = decodeCards(await text("cards.json"));
-      const index = { manifest: info, cards, full: decodeFloat16(await get("emb_full.f16")), art: decodeFloat16(await get("emb_art.f16")) };
+      // The English base, then each enabled language pack appended in the same row order.
+      const sources = ["", ...(info.packs ?? []).filter((p) => enabledPacks().includes(p.lang)).map((p) => `packs/${p.lang}/`)];
+      const cards = [];
+      const fullParts: Float32Array[] = [];
+      const artParts: Uint16Array[] = [];
+      for (const prefix of sources) {
+        cards.push(...decodeCards(await text(`${prefix}cards.json`)));
+        fullParts.push(decodeFloat16(await get(`${prefix}emb_full.f16`)));
+        artParts.push(new Uint16Array(await get(`${prefix}emb_art.f16`)));
+      }
+      const join = <T extends Float32Array | Uint16Array>(parts: T[], make: (n: number) => T): T => {
+        if (parts.length === 1) return parts[0];
+        const out = make(parts.reduce((n, p) => n + p.length, 0));
+        let offset = 0;
+        for (const part of parts) {
+          out.set(part, offset);
+          offset += part.length;
+        }
+        return out;
+      };
+      const index = {
+        manifest: info, cards,
+        full: join(fullParts, (n) => new Float32Array(n)),
+        art: join(artParts, (n) => new Uint16Array(n)),
+      };
       const embedder = await Embedder.load(await get("model.onnx"), info, ortPath());
       const reader = await TextReader.load(await get("ocr_det.onnx"), await get("ocr_rec.onnx"), await text("ocr_keys.json"));
       setCatalogue(cards);

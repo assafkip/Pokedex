@@ -23,9 +23,31 @@ and 55 of 55), the correct card ranked first for 119 and 54, none was shown as e
 and no empty pocket was shown as a card. A binder page took about 12 to 16 seconds on one thread
 of a shared cloud CPU.
 
-Not in device mode yet: burst capture and name reading. Japanese and Chinese cards work in the
-recogniser and are measured (EVALUATION.md, four-language run) but are not in the published card
-data: they add 95 MB, slow English scans from 1.8 s to 2.9 s, and most have no picture to show.
+Not in device mode yet: burst capture and name reading.
+
+### Language packs
+
+English is the base data. Japanese, Traditional Chinese and Simplified Chinese are optional packs
+under `packs/<lang>/`, listed in the base manifest and switched on in Settings.
+
+| Pack | Cards | Download | Cards with a picture to show |
+| --- | --- | --- | --- |
+| Japanese | 28,936 | 48 MB | 3,882 |
+| Traditional Chinese | 14,362 | 24 MB | 2,145 |
+| Simplified Chinese | 13,472 | 22 MB | 0 |
+
+- Build: `python scripts/fetch_language_cards.py`, then `python scripts/build_language_packs.py`.
+  `export-mobile` keeps the pack listing when the base data is rebuilt.
+- Checked in a browser engine with hosted data: the base download fetched no pack files; adding
+  Japanese fetched exactly its three files; a real Japanese listing photo that matched an English
+  print before then matched the Japanese print (flagged for confirmation); an English photo still
+  came back exact; removing the pack left none of its files on the device.
+- Accuracy with all packs on is in EVALUATION.md (four-language run). With a pack on, a scan takes
+  longer whenever another language's print looks close (English: 2.9 s against 1.8 s).
+- Artwork fingerprints stay in half precision in memory and are decoded only for the few rows a
+  scan needs, which roughly halves the memory extra languages cost.
+- The pictures used to fingerprint these languages are research-only; the open legal question
+  about distributing fingerprints applies to the packs too. No price source exists for Chinese.
 
 Data layer: `frontend/src/local/` (`db.ts` IndexedDB storage, `backend.ts`, `pricing.ts`,
 `matcher.ts`, `engine.ts`). The pricing and title-matching rules pass the same cases as the server

@@ -14,7 +14,7 @@ import type { Quad } from "@/recognizer/geometry";
 import { interpretLines, type OcrObservation } from "@/recognizer/numberText";
 import type { TextReader } from "@/recognizer/ocr";
 import { cropFraction } from "@/recognizer/resample";
-import { scoreAll, topK, type IndexManifest, type IndexedCard } from "@/recognizer/search";
+import { halfRowDot, scoreAll, topK, type IndexManifest, type IndexedCard } from "@/recognizer/search";
 
 /** Same limits as `app/recognize/verdict.py`. */
 export const MIN_VISUAL_FOR_EXACT = 0.85;
@@ -120,7 +120,8 @@ export interface CardIndex {
   manifest: IndexManifest;
   cards: IndexedCard[];
   full: Float32Array;
-  art: Float32Array;
+  /** Artwork fingerprints, kept as half floats: only a few rows are ever needed per scan. */
+  art: Uint16Array;
 }
 
 /** Normalise a collector number for comparison: upper case, no leading zeros. */
@@ -227,7 +228,7 @@ export class Recognizer {
         const entry = this.index.cards[row];
         return {
           card: entry,
-          visual: WEIGHT_FULL * scores[row] + WEIGHT_ART * this.dot(this.index.art, row, prints.art),
+          visual: WEIGHT_FULL * scores[row] + WEIGHT_ART * halfRowDot(this.index.art, row, manifest.dim, prints.art),
           numberAgrees: agrees(entry, ocr),
         };
       })
@@ -254,10 +255,4 @@ export class Recognizer {
     };
   }
 
-  private dot(matrix: Float32Array, row: number, vector: Float32Array): number {
-    const dim = this.index.manifest.dim;
-    let sum = 0;
-    for (let k = 0, base = row * dim; k < dim; k++) sum += matrix[base + k] * vector[k];
-    return sum;
-  }
 }

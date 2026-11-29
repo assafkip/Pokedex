@@ -6,7 +6,10 @@ import ConnectView from "@/components/settings/ConnectView.vue";
 import { Button } from "@/components/ui/button";
 import { downloadCsv, saveFile } from "@/lib/app";
 import { APP_NAME, APP_VERSION, checkServer, deviceMode, forgetServer, isNative, serverToken, serverUrl, setMode } from "@/lib/server";
-import { checkForUpdate, dataBundled, dataInfo, downloadData, type DataUpdate, type Progress } from "@/local/engine";
+import {
+  checkForUpdate, dataBundled, dataInfo, downloadData, languagePacks, setLanguagePack,
+  type DataUpdate, type PackChoice, type Progress,
+} from "@/local/engine";
 
 const status = ref("Checking…");
 const good = ref(false);
@@ -18,6 +21,25 @@ const backupNote = ref("");
 const update = ref<DataUpdate | null>(null);
 const updateNote = ref(dataBundled ? "Card data is part of the app and is refreshed with app updates." : "");
 const megabytes = (n: number) => `${Math.max(1, Math.round(n / 1e6))} MB`;
+
+const packs = ref<PackChoice[]>(languagePacks());
+const packNote = ref("");
+const packBusy = ref("");
+
+async function togglePack(pack: PackChoice): Promise<void> {
+  if (pack.enabled && !window.confirm(`Remove ${pack.name} cards from this device? Cards already in your collection stay listed.`)) return;
+  packBusy.value = pack.lang;
+  packNote.value = pack.enabled ? `Removing ${pack.name}…` : `Getting ${pack.name} ready…`;
+  try {
+    await setLanguagePack(pack.lang, !pack.enabled, (p: Progress) => {
+      packNote.value = `Downloading ${pack.name}… ${megabytes(p.loaded)} of ${megabytes(p.total)}`;
+    });
+    window.location.reload();
+  } catch (cause) {
+    packBusy.value = "";
+    packNote.value = cause instanceof Error ? cause.message : "That did not work. Nothing was changed.";
+  }
+}
 
 async function lookForUpdate(): Promise<void> {
   if (dataBundled) return;
@@ -123,6 +145,33 @@ function connected(): void {
         <Button v-if="isNative || serverUrl()" variant="outline" size="sm" @click="disconnect">Disconnect</Button>
         <Button variant="outline" size="sm" @click="useDevice">Run on this device instead</Button>
       </div>
+    </section>
+
+    <section v-if="onDevice && packs.length" class="surface flex flex-col gap-3 p-4">
+      <h2 class="label-caps">Languages</h2>
+      <p class="text-sm text-muted-foreground">
+        English cards are always included. Add another language only if you collect it: each one is
+        an extra download and makes every scan a little slower.
+      </p>
+      <ul class="flex flex-col divide-y">
+        <li v-for="pack in packs" :key="pack.lang" class="flex items-center gap-3 py-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ pack.name }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ pack.rows.toLocaleString() }} cards · {{ megabytes(pack.bytes) }} ·
+              {{ pack.with_picture ? `${pack.with_picture.toLocaleString()} with a picture` : "no card pictures available" }}
+            </p>
+          </div>
+          <Button :variant="pack.enabled ? 'outline' : 'secondary'" size="sm" :disabled="packBusy !== ''" @click="togglePack(pack)">
+            {{ pack.enabled ? "Remove" : "Add" }}
+          </Button>
+        </li>
+      </ul>
+      <p class="text-xs text-muted-foreground">
+        Chinese cards often come back as “choose the print”: Simplified and Traditional prints look
+        alike and the app does not guess. No price source is available for Chinese cards.
+      </p>
+      <p v-if="packNote" class="text-sm" role="status">{{ packNote }}</p>
     </section>
 
     <section class="surface flex flex-col gap-3 p-4">

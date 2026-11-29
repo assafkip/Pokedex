@@ -124,6 +124,12 @@ def export_mobile_index(data_dir: str | Path, out_dir: str | Path, language: str
         for path in sorted(out.iterdir())
         if path.is_file() and path.name != "manifest.json"
     ]
+    # Language packs are built separately (scripts/build_language_packs.py); keep their listing.
+    previous = out / "manifest.json"
+    if previous.exists():
+        packs = json.loads(previous.read_text(encoding="utf-8")).get("packs")
+        if packs:
+            result["packs"] = packs
     (out / "manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
 
