@@ -74,9 +74,13 @@ function isRectangleLike(ordered: Quad): boolean {
 }
 
 /** Whether a quad could be a card: big enough, rectangle-like, card-shaped. */
-export function isPlausibleCard(points: Point[], frameArea: number): boolean {
+export function isPlausibleCard(
+  points: Point[],
+  frameArea: number,
+  minAreaFraction: number = LIMITS.minAreaFraction,
+): boolean {
   if (frameArea <= 0) return false;
-  if (polygonArea(points) / frameArea < LIMITS.minAreaFraction) return false;
+  if (polygonArea(points) / frameArea < minAreaFraction) return false;
   if (!isRectangleLike(orderCorners(points))) return false;
   const ratio = aspectRatio(points);
   return LIMITS.aspectMin <= ratio && ratio <= LIMITS.aspectMax;

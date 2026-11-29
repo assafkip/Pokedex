@@ -24,3 +24,6 @@ D1–D13 were approved on 2026-11-29 with the instruction to build on the zero-c
 - Tailscale's free personal plan covers two devices with HTTPS serve. Not re-checked this session.
 - TCGdex remains free and available. If it disappears, the catalogue adapter is the only part to
   replace; synced reference data keeps working offline.
+| D14 | The store apps run with no server (device mode): recognition, collection and prices on the phone | Approved 2026-11-29 | Owner wants an app anyone can install; measured 139 of 162 real photos correct against the server's 149, none exact-but-wrong | Server-companion app only |
+| D15 | Card data is bundled inside the app and refreshed with app updates | Approved 2026-11-29 ("same decision as the other apps") | PokéCardex and Delver document on-device data; nothing to host; about 160 MB install | First-run download from a static host (still supported) |
+| D16 | Picture match first, the user confirms variant and any uncertain identity; aggregate prices | Approved 2026-11-29 | The documented industry pattern (TCGplayer, ManaBox, Dex, CollX); already how the app behaves | Automatic variant selection |

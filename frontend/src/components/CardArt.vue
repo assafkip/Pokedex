@@ -38,7 +38,7 @@ function source(): string {
     "
   >
     <img
-      v-if="stage < lastStage"
+      v-if="stage < lastStage && source()"
       :key="stage"
       :src="source()"
       alt=""

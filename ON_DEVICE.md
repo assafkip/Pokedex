@@ -17,8 +17,13 @@ The built app was served as static files with no backend and driven in a phone-s
 - An Android debug build with the card data bundled inside it compiled (163 MB). It has not been
   installed on a phone.
 
-Not in device mode yet: multi-card and binder-page scanning (the Photos screen offers single cards
-only), burst capture, name reading, and Japanese or Chinese cards.
+Multi-card and binder-page scanning also run on the device. On 15 generated binder pages and 15
+loose-card photos (full English index, browser engine): every labelled card was found (120 of 120
+and 55 of 55), the correct card ranked first for 119 and 54, none was shown as exact while wrong,
+and no empty pocket was shown as a card. A binder page took about 12 to 16 seconds on one thread
+of a shared cloud CPU.
+
+Not in device mode yet: burst capture, name reading, and Japanese or Chinese cards.
 
 Data layer: `frontend/src/local/` (`db.ts` IndexedDB storage, `backend.ts`, `pricing.ts`,
 `matcher.ts`, `engine.ts`). The pricing and title-matching rules pass the same cases as the server
@@ -26,6 +31,12 @@ tests. `python main.py export-mobile` writes the whole data bundle, models inclu
 `data/mobile/` (152 MB for 23,732 English cards).
 
 ### Delivering the card data
+
+**Decision (2026-11-29): bundle the card data inside the app and refresh it with app updates,**
+as the apps that document their approach do (PokéCardex keeps everything on the device; Delver
+ships its database with app releases). `npm run sync` builds the app and copies `data/mobile` into
+it; bundled data starts without any download prompt. The download-on-first-run path remains
+available through `VITE_DATA_URL`.
 
 - **Bundled in the app** (what the test build does): copy `data/mobile` to
   `frontend/dist-native/data` before `npx cap sync`. No hosting at all; the app is about 160 MB.

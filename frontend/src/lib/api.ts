@@ -145,7 +145,9 @@ export function cardImageUrl(cardId: string): string {
 export function cardArtUrl(
   card: Pick<CandidateOut, "card_id" | "image_url">,
 ): string {
-  return card.image_url ?? cardImageUrl(card.card_id);
+  if (card.image_url) return card.image_url;
+  // With no server there is nowhere else to ask; the caller shows a placeholder.
+  return deviceMode() ? "" : cardImageUrl(card.card_id);
 }
 
 /** Check the API is up, how many cards are indexed, and which embedder answers. */

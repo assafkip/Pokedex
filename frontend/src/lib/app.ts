@@ -196,7 +196,7 @@ export function identifyOne(blob: Blob): Promise<Identified> {
 }
 
 export function identifyBatch(blob: Blob, mode: "multi" | "binder"): Promise<BatchResponse> {
-  if (deviceMode()) return Promise.reject(new AppError(501, "Multi-card and binder scanning are not available on-device yet."));
+  if (deviceMode()) return localEngine().then((m) => m.identifyBatchBlob(blob, mode));
   const form = new FormData();
   form.append("file", blob, "photo.jpg");
   return request<BatchResponse>(`/identify/batch?mode=${mode}`, { method: "POST", body: form });

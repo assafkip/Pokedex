@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from "vue";
 
 import BrandLogo from "@/components/BrandLogo.vue";
 import { APP_NAME } from "@/lib/server";
-import { dataDownloaded, loadEngine, type Progress } from "@/local/engine";
+import { dataBundled, dataDownloaded, loadEngine, type Progress } from "@/local/engine";
 
 const emit = defineEmits<{ ready: [] }>();
 
@@ -29,8 +29,8 @@ async function start(): Promise<void> {
 }
 
 onMounted(async () => {
-  // Already on the device: start straight away, nothing to ask.
-  if (await dataDownloaded()) await start();
+  // Shipped inside the app, or already on the device: start straight away, nothing to ask.
+  if (dataBundled || (await dataDownloaded())) await start();
   else state.value = "ask";
 });
 </script>

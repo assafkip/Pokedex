@@ -21,6 +21,8 @@ export const MIN_VISUAL_FOR_EXACT = 0.85;
 export const VISUAL_CONFLICT_MARGIN = 0.1;
 /** Two printings this close on the picture cannot be told apart by it. */
 const TIE_MARGIN = 0.02;
+/** An upright picture match this strong is not re-checked upside down. */
+const UPRIGHT_IS_CLEAR = 0.9;
 const WEIGHT_FULL = 0.4 / 0.7;
 const WEIGHT_ART = 0.3 / 0.7;
 const POOL = 60;
@@ -123,18 +125,23 @@ export class Recognizer {
   /** Identify an already straightened card (interleaved RGB at the canonical size). */
   async identifyCard(upright: Uint8Array): Promise<Omit<Recognition, "quad">> {
     const { manifest, full } = this.index;
-    // A straightened card is either upright or upside down: keep the better picture match.
+    // A straightened card is either upright or upside down. A strong upright match
+    // settles it; only a weak one is worth the cost of trying the other way round.
     let card = upright;
-    let prints = await this.embedder.fingerprints(card, CARD_WIDTH, CARD_HEIGHT);
-    let scores = scoreAll(full, manifest.dim, prints.full);
-    const flipped = rotate180(upright);
-    const flippedFull = await this.embedder.embedRgb(flipped, CARD_WIDTH, CARD_HEIGHT);
-    const flippedScores = scoreAll(full, manifest.dim, flippedFull);
-    if (topK(flippedScores, 1)[0].score > topK(scores, 1)[0].score) {
-      card = flipped;
-      prints = await this.embedder.fingerprints(card, CARD_WIDTH, CARD_HEIGHT);
-      scores = flippedScores;
+    const fullPrint = await this.embedder.embedRgb(card, CARD_WIDTH, CARD_HEIGHT);
+    let scores = scoreAll(full, manifest.dim, fullPrint);
+    let flippedPrint: Float32Array | null = null;
+    if (topK(scores, 1)[0].score < UPRIGHT_IS_CLEAR) {
+      const flipped = rotate180(upright);
+      flippedPrint = await this.embedder.embedRgb(flipped, CARD_WIDTH, CARD_HEIGHT);
+      const flippedScores = scoreAll(full, manifest.dim, flippedPrint);
+      if (topK(flippedScores, 1)[0].score > topK(scores, 1)[0].score) {
+        card = flipped;
+        scores = flippedScores;
+      }
     }
+    const artwork = cropFraction(card, CARD_WIDTH, CARD_HEIGHT, manifest.artwork_box);
+    const prints = { art: await this.embedder.embedRgb(artwork.data, artwork.width, artwork.height) };
 
     let ocr: OcrObservation | null = null;
     if (this.reader) {

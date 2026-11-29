@@ -1,7 +1,7 @@
 /** Loads the card data once and identifies photos on the device. */
 
 import type { CandidateOut } from "@/lib/api";
-import type { Identified, Identity } from "@/lib/app";
+import type { BatchCard, BatchResponse, Identified, Identity } from "@/lib/app";
 import { setCatalogue } from "@/local/backend";
 import type { Candidate, Recognition, Recognizer } from "@/recognizer/recognize";
 import type { IndexManifest } from "@/recognizer/search";
@@ -28,6 +28,9 @@ export interface Progress {
 let engine: Recognizer | null = null;
 let manifest: IndexManifest | null = null;
 let loading: Promise<void> | null = null;
+
+/** Card data shipped inside the app (same origin) needs no download prompt. */
+export const dataBundled = !/^https?:\/\//.test(DATA_URL);
 
 export const engineReady = () => engine !== null;
 export const dataInfo = () => manifest;
@@ -142,12 +145,9 @@ export function toIdentified(out: Omit<Recognition, "quad">): Identified {
   };
 }
 
-/** Identify the card in a photo file or camera frame. */
-export async function identifyBlob(blob: Blob): Promise<Identified> {
-  await loadEngine();
+async function pixels(blob: Blob, maxSide: number): Promise<ImageData> {
   const bitmap = await createImageBitmap(blob);
-  // Detection and straightening need no more than this; bigger only costs time and memory.
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale), height = Math.round(bitmap.height * scale);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -156,5 +156,60 @@ export async function identifyBlob(blob: Blob): Promise<Identified> {
   if (!context) throw new Error("This device cannot read image pixels.");
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  return toIdentified(await engine!.identify(context.getImageData(0, 0, width, height)));
+  return context.getImageData(0, 0, width, height);
+}
+
+/** Identify the card in a photo file or camera frame. */
+export async function identifyBlob(blob: Blob): Promise<Identified> {
+  await loadEngine();
+  // Detection and straightening need no more than this; bigger only costs time and memory.
+  return toIdentified(await engine!.identify(await pixels(blob, 1600)));
+}
+
+/** A pocket whose position was only estimated and that shows no convincing card. */
+const EMPTY_POCKET: Identified = {
+  status: "no_match", match: null, alternates: [], ocr: null, name: null,
+  identity: {
+    status: "not_identified",
+    reasons: ["This pocket looks empty, or its card could not be seen."],
+    follow_ups: ["If the pocket holds a card, rescan that card on its own."],
+    variant: null,
+  },
+};
+
+/** Detect and identify up to nine cards in one photo. One failed card never fails the batch. */
+export async function identifyBatchBlob(blob: Blob, mode: "multi" | "binder"): Promise<BatchResponse> {
+  await loadEngine();
+  const [{ detectCardQuads }, { rectify }, { MIN_VISUAL_FOR_EXACT }] = await Promise.all([
+    import("@/recognizer/detectMulti"), import("@/recognizer/detect"), import("@/recognizer/recognize"),
+  ]);
+  // Nine cards share the photo, so keep more pixels than a single card needs.
+  const image = await pixels(blob, 3200);
+  const found = await detectCardQuads(image, mode === "binder");
+  const cards: BatchCard[] = [];
+  for (const [index, item] of found.entries()) {
+    const box = item.quad.map(([x, y]) => [
+      Math.round((x / image.width) * 1e4) / 1e4, Math.round((y / image.height) * 1e4) / 1e4,
+    ]) as [number, number][];
+    const entry: BatchCard = { slot: index + 1, box, inferred: item.inferred };
+    try {
+      const out = await engine!.identifyCard(await rectify(image, item.quad));
+      const weak = !out.match || out.match.visual < MIN_VISUAL_FOR_EXACT;
+      entry.result = item.inferred && weak ? EMPTY_POCKET : toIdentified(out);
+    } catch (cause) {
+      entry.error = `Identification failed: ${cause instanceof Error ? cause.name : "error"}`;
+    }
+    cards.push(entry);
+  }
+  const groups = new Map<string, number[]>();
+  for (const card of cards) {
+    const id = card.result?.match?.card_id;
+    if (id) groups.set(id, [...(groups.get(id) ?? []), card.slot]);
+  }
+  return {
+    mode, detected: cards.length, expected: mode === "binder" ? 9 : null,
+    complete: mode === "binder" ? cards.length === 9 : null, cards,
+    duplicates: [...groups.entries()].filter(([, slots]) => slots.length > 1).map(([card_id, slots]) => ({ card_id, slots })),
+    note: cards.length ? null : "No cards detected. Use a plain contrasting background and avoid glare.",
+  };
 }
