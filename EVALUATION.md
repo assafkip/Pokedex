@@ -208,6 +208,35 @@ reading, no verdict layer, no real photos.**
   separate languages and must not be relied on for that.
 - Traditional Chinese is under-represented in the index, which flatters every other row slightly.
 
+## Four-language on-device run, 2026-11-29 (80,502-card index)
+
+The on-device recogniser (browser engine) with English, Japanese, Traditional and Simplified
+Chinese cards in one index. Japanese and Chinese reference pictures and details come from
+LeoTri/pokemon-card-catalogue (pictures research-only). Real photos: the 162 English listing photos
+and the only 7 ungraded Japanese ones in the evaluation set; there are no real Chinese photos.
+Generated tests are distortions of the reference pictures, 80 per language.
+
+| Test | Cards | Correct card first | Right language | Shown as exact | **Exact but wrong (card or language)** |
+| --- | --- | --- | --- | --- | --- |
+| Real English photos | 162 | 137 (English-only index: 139) | 151 | 73 | **0** |
+| Real Japanese photos | 7 | 5 | 6 | 0 | **0** |
+| Generated Japanese | 80 | 76 | 80 | 15 | **0** |
+| Generated Traditional Chinese | 80 | 72 | 77 | 5 | **0** |
+| Generated Simplified Chinese | 80 | 78 | 78 | 3 | **0** |
+
+- A first version read the language only from the card's title. It filed 29 of the 162 English
+  photos under another language's print first (correct card first: 123). Reading the main text
+  block instead brought English back to 137 with the same 73 exact results as the English-only
+  index.
+- The cost is time: 2.9 s per English photo against 1.8 s, because the extra text read runs whenever
+  another language's print is close.
+- About 89% of the Chinese test cards (143 of 160) come back "choose the print": the picture cannot
+  separate Simplified from Traditional and the app does not guess.
+- Seven real Japanese photos (of two different cards) is far too few to conclude anything.
+- Only 6,027 of the 56,770 Japanese and Chinese cards have a picture link in TCGdex, so most would
+  show no artwork in the app. No free price source was found for Chinese cards.
+- Data size with all four languages: 254 MB against 159 MB for English alone.
+
 ### Not measured
 
 Real photos beyond the 162 above; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese

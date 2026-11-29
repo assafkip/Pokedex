@@ -23,7 +23,9 @@ and 55 of 55), the correct card ranked first for 119 and 54, none was shown as e
 and no empty pocket was shown as a card. A binder page took about 12 to 16 seconds on one thread
 of a shared cloud CPU.
 
-Not in device mode yet: burst capture, name reading, and Japanese or Chinese cards.
+Not in device mode yet: burst capture and name reading. Japanese and Chinese cards work in the
+recogniser and are measured (EVALUATION.md, four-language run) but are not in the published card
+data: they add 95 MB, slow English scans from 1.8 s to 2.9 s, and most have no picture to show.
 
 Data layer: `frontend/src/local/` (`db.ts` IndexedDB storage, `backend.ts`, `pricing.ts`,
 `matcher.ts`, `engine.ts`). The pricing and title-matching rules pass the same cases as the server
