@@ -184,6 +184,30 @@ dataset's own (listing plus a scanner, or reviewed by eye) and were not re-check
   sleeves, glare, variants or other languages.
 - 162 photos is a small sample: zero wrong-exact results here does not prove the rate is zero.
 
+## Cross-language run, 2026-11-29 (image match only, 69,362-card combined index)
+
+Index: English 23,732 + Japanese 28,936 + Simplified Chinese 13,472 + Traditional Chinese 3,222
+(of 14,362; the download hit its time limit). Japanese and Chinese pictures and card details come
+from LeoTri/pokemon-card-catalogue (pictures research-only). Test: 400 cards per language,
+generated distortions of the reference image, nearest fingerprint only. **No number or name
+reading, no verdict layer, no real photos.**
+
+| Language of the test card | Exact card found | Matched to the right language | Wrong-language matches went to |
+| --- | --- | --- | --- |
+| English | 383 of 400 (96%) | 395 (99%) | Japanese 4, Simplified Chinese 1 |
+| Japanese | 332 (83%) | 376 (94%) | Simplified Chinese 20, English 2, Traditional Chinese 2 |
+| Simplified Chinese | 330 (83%) | 378 (95%) | Japanese 13, Traditional Chinese 8, English 1 |
+| Traditional Chinese | 342 (86%) | 360 (90%) | Simplified Chinese 27, Japanese 12, English 1 |
+
+- English is rarely confused with the Asian-language prints: the card layouts differ enough.
+- The real confusion is among Japanese, Simplified Chinese and Traditional Chinese, which share
+  layouts and artwork. 5–10% of those cards matched a different language's print on the picture
+  alone, so the language must be confirmed by reading the text, or by the user.
+- 43% of a 2,000-card Japanese sample have an English card at 0.95 similarity or more, and 79% at
+  0.90 or more. The 0.10 "visual conflict" margin in the verdict layer is therefore too coarse to
+  separate languages and must not be relied on for that.
+- Traditional Chinese is under-represented in the index, which flatters every other row slightly.
+
 ### Not measured
 
 Real photos beyond the 162 above; variant accuracy (holo, reverse holo, 1st Edition, shadowless); Japanese
