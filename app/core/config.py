@@ -106,3 +106,16 @@ def webcam_index() -> int:
 def scan_debug_dir() -> str:
     """Directory where frames that failed card detection are saved; empty disables."""
     return get("SCAN_DEBUG_DIR", "")
+
+
+def api_token() -> str:
+    """Shared secret required on every API call when set (header ``X-API-Token``)."""
+    return get("API_TOKEN", "")
+
+
+def cors_origins() -> list[str]:
+    """Extra browser origins allowed to call the API (comma-separated; default none).
+
+    The bundled web app is served from the same origin and needs no entry here.
+    """
+    return [o.strip() for o in get("CORS_ORIGINS", "").split(",") if o.strip()]

@@ -76,6 +76,7 @@ class IdentifyResponse(BaseModel):
     alternates: list[CardOut] = Field(default_factory=list)
     ocr: OcrOut | None = None
     name: NameOut | None = None
+    identity: dict | None = None
 
 
 class HealthResponse(BaseModel):

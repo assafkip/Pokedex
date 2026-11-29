@@ -23,6 +23,7 @@ from app.api.schemas import (
 )
 from app.core import config, constants
 from app.recognize.pipeline import Recognizer
+from app.recognize.verdict import build_identity
 from app.reference import images
 from app.vision.imaging import cap_long_side, decode_bytes
 
@@ -34,6 +35,14 @@ router = APIRouter()
 def _recognizer(request: Request) -> Recognizer:
     """Return the recognizer stored on the application state."""
     return request.app.state.recognizer
+
+
+def _with_identity(recognizer: Recognizer, data: dict) -> dict:
+    """Attach the cautious identity verdict (see :mod:`app.recognize.verdict`)."""
+    match = data.get("match")
+    card = recognizer.store.get_card(match["card_id"]) if match else None
+    data["identity"] = build_identity(data, card)
+    return data
 
 
 def _decode_and_identify(
@@ -69,7 +78,7 @@ def _decode_and_identify(
         require_detection=require_detection,
         guide_margin=guide_margin,
     )
-    data = result.as_dict()
+    data = _with_identity(recognizer, result.as_dict())
     if data["status"] == "no_card_detected":
         _dump_failed_frame(payload)
     return data
@@ -179,7 +188,7 @@ def _decode_and_identify_burst(
         require_detection=require_detection,
         guide_margin=guide_margin,
     )
-    return result.as_dict()
+    return _with_identity(recognizer, result.as_dict())
 
 
 @router.post("/identify/burst", response_model=IdentifyResponse)
