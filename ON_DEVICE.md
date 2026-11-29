@@ -141,6 +141,20 @@ Nothing here has run on a phone: speed and memory there are unknown.
 Files: `geometry.ts`, `detect.ts` (OpenCV.js, Apache-2.0, 13 MB), `resample.ts`, `embedder.ts`,
 `search.ts`, `ocr.ts`, `numberText.ts`, `recognize.ts`.
 
+## Smaller model test (2026-11-29): not adopted
+
+The image model was converted to 8-bit weights and the whole 23,732-card index rebuilt with it.
+
+| | Full-precision model | 8-bit model |
+| --- | --- | --- |
+| File size | 88 MB | 23 MB |
+| Speed on 64 cards (server CPU) | 7.9 s | 5.0 s |
+| Correct card first, picture alone, 162 real photos | 135 | 132 |
+
+The 8-bit model saves about 65 MB and is roughly 1.6 times faster, at a cost of 3 more misses in
+162. Accuracy is the stated priority, so the full-precision model stays. Revisit if phone speed or
+app size turns out to be a problem in practice.
+
 ## What still has to be built
 
 1. ~~Card detection and straightening~~ (done for one card; multi-card and binder not ported).
