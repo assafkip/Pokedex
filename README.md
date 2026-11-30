@@ -67,6 +67,7 @@ cd frontend && npm test && npm run build
 | [EVALUATION.md](EVALUATION.md) | Evaluation harness design, dataset and metrics |
 | [DECISIONS.md](DECISIONS.md) | Decision log |
 | [DEPLOY.md](DEPLOY.md) | Install, phone access, backup |
+| [HANDOFF.md](HANDOFF.md) | How to continue this project in a new account or session |
 | [ON_DEVICE.md](ON_DEVICE.md) | Running with no server: design, what works, measurements |
 | [STORE_RELEASE.md](STORE_RELEASE.md) | App Store and Google Play: what is ready, what you must do, costs, IP risks |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Blockers, limits, unverified items, open risks |

@@ -1,0 +1,26 @@
+const { chromium, devices } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
+const APP = '/home/user/Pokedex/frontend/dist-device', DATA = '/home/user/Pokedex/data/mobile', OUT = process.argv[2];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => { let u = decodeURIComponent(req.url.split('?')[0]); if (u === '/') u = '/index.html';
+  const f = u.startsWith('/data/') ? path.join(DATA, u.slice(6)) : path.join(APP, u);
+  fs.stat(f, (e, st) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Content-Length': st.size }); req.method === 'HEAD' ? res.end() : fs.createReadStream(f).pipe(res); }); }).listen(8791);
+(async () => {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', e => errors.push(e.message.slice(0, 200))); page.on('request', r => { if (r.url().includes('/api/')) errors.push('server call ' + r.url()); });
+  await page.goto('http://127.0.0.1:8791/#upload');
+  const asked = await page.getByRole('button', { name: 'Download' }).isVisible().catch(() => false);
+  await page.getByRole('tab', { name: 'Binder page' }).waitFor({ timeout: 120000 });
+  console.log('download prompt shown for bundled data:', asked);
+  await page.getByRole('tab', { name: 'Binder page' }).click();
+  const t0 = Date.now();
+  await page.locator('input[type=file]').nth(1).setInputFiles('/home/user/Pokedex/data/eval/binder/binder-001.jpg');
+  await page.getByText('cards detected').waitFor({ timeout: 240000 });
+  console.log('binder page scanned in', Math.round((Date.now() - t0) / 1000), 's');
+  console.log('STATUS:', (await page.locator('[role=status]').last().innerText()).replace(/\n+/g, ' | ').slice(0, 220));
+  console.log('BADGES:', (await page.locator('article header span:nth-child(2)').allInnerTexts()).join(', '));
+  await page.waitForTimeout(1200); await page.screenshot({ path: OUT + '/device-5-binder.png' });
+  console.log('ERRORS', errors.slice(0, 4)); await browser.close(); server.close();
+})().catch(e => { console.error('FAILED', e.message.slice(0, 500)); process.exit(1); });

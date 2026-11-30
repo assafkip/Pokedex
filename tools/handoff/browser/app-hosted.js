@@ -1,0 +1,31 @@
+const { chromium, devices } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
+const APP = '/home/user/Pokedex/frontend/dist-hosted', HOST = process.argv[2] + '/../datahost'; let version = 'v1'; const fetched = [];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const serve = (root, cors, log) => (req, res) => { let u = decodeURIComponent(req.url.split('?')[0]); if (u === '/') u = '/index.html'; const f = path.join(root(), u);
+  fs.stat(f, (e, st) => { const h = cors ? { 'Access-Control-Allow-Origin': '*' } : {}; if (e) { res.writeHead(404, h); return res.end(); }
+    if (log && req.method === 'GET') fetched.push(path.basename(f)); res.writeHead(200, { ...h, 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Content-Length': st.size }); req.method === 'HEAD' ? res.end() : fs.createReadStream(f).pipe(res); }); };
+const app = http.createServer(serve(() => APP, false, false)).listen(8791), data = http.createServer(serve(() => path.join(HOST, version), true, true)).listen(8792);
+(async () => {
+  const browser = await chromium.launch(); const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message.slice(0, 200)));
+  await page.goto('http://127.0.0.1:8791/');
+  await page.getByRole('button', { name: 'Download' }).waitFor();
+  console.log('PROMPT:', (await page.locator('section p').first().innerText()).replace(/\s+/g, ' ').slice(0, 230));
+  await page.getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('link', { name: 'Settings' }).waitFor({ timeout: 180000 });
+  console.log('first download fetched:', fetched.filter(f => f !== 'manifest.json').sort().join(', ')); fetched.length = 0;
+  await page.reload(); await page.getByRole('link', { name: 'Settings' }).waitFor({ timeout: 120000 });
+  console.log('second start fetched from host:', fetched.join(', ') || 'nothing'); fetched.length = 0;
+  await page.goto('http://127.0.0.1:8791/#settings'); await page.getByText('Card data is up to date.').waitFor({ timeout: 30000 });
+  console.log('settings:', (await page.getByText('Card data:').first().innerText()).trim()); fetched.length = 0;
+  version = 'v2';
+  await page.getByRole('button', { name: 'Check for new card data' }).click();
+  await page.getByText('Newer card data is available').waitFor({ timeout: 30000 });
+  console.log('UPDATE OFFER:', (await page.locator('.rounded-xl.border.bg-background\\/50').first().innerText()).replace(/\s+/g, ' ').slice(0, 220));
+  await page.screenshot({ path: process.argv[2] + '/device-6-update.png' });
+  fetched.length = 0; await page.getByRole('button', { name: 'Update card data' }).click();
+  await page.getByText('Card data is up to date.').waitFor({ timeout: 180000 });
+  console.log('update fetched:', fetched.filter(f => f !== 'manifest.json').join(', '));
+  console.log('after update:', (await page.getByText('Card data:').first().innerText()).trim());
+  console.log('ERRORS', errors); await browser.close(); app.close(); data.close();
+})().catch(e => { console.error('FAILED', e.message.slice(0, 500)); process.exit(1); });

@@ -1,0 +1,35 @@
+const { chromium, devices } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
+const APP = '/home/user/Pokedex/frontend/dist-hosted', HOST = process.argv[2] + '/../datahost/v1'; const fetched = [];
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const serve = (root, cors, log) => (req, res) => { let u = decodeURIComponent(req.url.split('?')[0]); if (u === '/') u = '/index.html'; const f = path.join(root, u);
+  fs.stat(f, (e, st) => { const h = cors ? { 'Access-Control-Allow-Origin': '*' } : {}; if (e) { res.writeHead(404, h); return res.end(); }
+    if (log && req.method === 'GET') fetched.push(u.slice(1)); res.writeHead(200, { ...h, 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Content-Length': st.size }); req.method === 'HEAD' ? res.end() : fs.createReadStream(f).pipe(res); }); };
+const app = http.createServer(serve(APP, false, false)).listen(8791), data = http.createServer(serve(HOST, true, true)).listen(8792);
+(async () => {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message.slice(0, 200))); page.on('dialog', d => d.accept());
+  await page.goto('http://127.0.0.1:8791/'); await page.getByRole('button', { name: 'Download' }).click();
+  await page.getByRole('link', { name: 'Settings' }).waitFor({ timeout: 180000 });
+  console.log('base download fetched packs?', fetched.some(f => f.startsWith('packs/'))); fetched.length = 0;
+  await page.goto('http://127.0.0.1:8791/#settings'); await page.getByText('Languages', { exact: true }).waitFor();
+  console.log('PACKS:', (await page.locator('section:has-text("Languages") li').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')).join(' || '));
+  await page.screenshot({ path: process.argv[2] + '/device-7-languages.png' });
+  const scan = async (file) => { await page.goto('http://127.0.0.1:8791/#upload'); await page.locator('input[type=file]').nth(1).setInputFiles(file); const card = page.locator('article').first(); await card.waitFor({ timeout: 120000 }); await page.getByText('Scanning…').waitFor({ state: 'detached', timeout: 120000 });
+    return (await card.locator('header span:nth-child(2)').innerText()) + ' | ' + (await card.locator('p.truncate').first().innerText().catch(() => '-')) + ' | ' + (await card.locator('p.text-sm.text-muted-foreground').first().innerText().catch(() => '-')); };
+  const ja = '/home/user/Pokedex/data/eval/real_l10n/' + fs.readdirSync('/home/user/Pokedex/data/eval/real_l10n').filter(f => f.startsWith('ja__SV2a'))[0];
+  console.log('Japanese photo, English only:', await scan(ja));
+  await page.goto('http://127.0.0.1:8791/#settings'); const row = page.locator('section:has-text("Languages") li', { hasText: 'Japanese' });
+  await row.getByRole('button', { name: 'Add' }).click();
+  await row.getByRole('button', { name: 'Remove' }).waitFor({ timeout: 180000 });
+  console.log('adding Japanese fetched:', fetched.filter(f => !f.endsWith('manifest.json')).join(', ')); fetched.length = 0;
+  console.log('Japanese photo, with pack:', await scan(ja));
+  const en = '/home/user/Pokedex/data/eval/real/' + fs.readdirSync('/home/user/Pokedex/data/eval/real').filter(f => f.startsWith('sv02-255'))[0];
+  console.log('English photo, with pack:', await scan(en));
+  await page.goto('http://127.0.0.1:8791/#settings'); await page.locator('section:has-text("Languages") li', { hasText: 'Japanese' }).getByRole('button', { name: 'Remove' }).click();
+  await page.locator('section:has-text("Languages") li', { hasText: 'Japanese' }).getByRole('button', { name: 'Add' }).waitFor({ timeout: 120000 });
+  const left = await page.evaluate(async () => (await (await caches.open('card-data-v2')).keys()).map(r => new URL(r.url).pathname).filter(p => p.includes('packs/')).length);
+  console.log('after removing: pack files left on device:', left, '| fetched from host:', fetched.filter(f => !f.endsWith('manifest.json')).join(', ') || 'nothing');
+  console.log('ERRORS', errors); await browser.close(); app.close(); data.close();
+})().catch(e => { console.error('FAILED', e.message.slice(0, 600)); process.exit(1); });
